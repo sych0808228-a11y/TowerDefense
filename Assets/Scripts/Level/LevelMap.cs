@@ -42,7 +42,6 @@ namespace TowerDefense
         private static readonly Color GrassLight = new Color(0.31f, 0.53f, 0.25f);
         private static readonly Color GrassDark = new Color(0.27f, 0.47f, 0.22f);
         private static readonly Color Road = new Color(0.67f, 0.51f, 0.30f);
-        private static readonly Color RoadEdge = new Color(0.35f, 0.28f, 0.17f);
 
         private readonly bool[,] isPath = new bool[Width, Height];
         private readonly Tower[,] towers = new Tower[Width, Height];
@@ -119,13 +118,6 @@ namespace TowerDefense
             var root = new GameObject("Map").transform;
             root.SetParent(parent, false);
 
-            // Земля выступает за игровое поле, поэтому портал находится в мире, а не в чёрной пустоте.
-            Color frameColor = Theme == MapTheme.FrozenValley ? new Color(0.16f, 0.24f, 0.34f) :
-                Theme == MapTheme.AutumnRuins ? new Color(0.27f, 0.16f, 0.08f) : new Color(0.10f, 0.20f, 0.13f);
-            var frame = SpriteFactory.Create("World Edge", root, Shape.RoundedSquare, frameColor, 1f, SortingOrder.Background);
-            frame.transform.localPosition = new Vector3((Width - 2) / 2f, (Height - 1) / 2f, 0f);
-            frame.transform.localScale = new Vector3(Width + 3.2f, Height + 1.2f, 1f);
-
             var random = new System.Random(7); // фиксированное зерно — декорации всегда на одних местах
             bool hasArtTerrain = BuildArtTerrain(root);
             if (!hasArtTerrain)
@@ -150,18 +142,6 @@ namespace TowerDefense
                     if (!hasArtTerrain && !isPath[x, y] && random.NextDouble() < 0.15) AddDecoration(root, cell, random);
                 }
             }
-
-            // Каменная площадка и продолжение дороги у входа в мир.
-            for (int x = -2; x <= -1; x++)
-            {
-                var ground = SpriteFactory.Create("Portal ground", root, Shape.Hexagon, new Color(0.22f, 0.29f, 0.23f), 1.25f, SortingOrder.Ground);
-                ground.transform.localPosition = new Vector3(x, SpawnCell.y, 0f);
-            }
-            var outsideEdge = SpriteFactory.Create("Road Outside Edge", root, Shape.RoundedSquare, GetRoadEdgeColor(), 1.08f, SortingOrder.Ground);
-            outsideEdge.transform.localPosition = CellToWorld(SpawnCell);
-            var outsideRoad = SpriteFactory.Create("Road Outside", root, Shape.RoundedSquare, Road, 0.94f, SortingOrder.Ground + 1);
-            outsideRoad.transform.localPosition = CellToWorld(SpawnCell);
-            outsideRoad.GetComponent<SpriteRenderer>().color = GetRoadTint();
 
             var portalBase = SpriteFactory.Create("Portal Stone Base", root, Shape.Hexagon, new Color(0.18f, 0.16f, 0.22f), 1.28f, SortingOrder.Decoration);
             portalBase.transform.localPosition = CellToWorld(SpawnCell) + Vector3.left * 0.25f;
@@ -204,14 +184,6 @@ namespace TowerDefense
             bool horizontal = from.y == to.y;
             float length = Vector2Int.Distance(from, to) + 1.05f;
 
-            var shadow = SpriteFactory.Create("Road shadow", parent, Shape.RoundedSquare, new Color(0.08f, 0.11f, 0.08f, 0.42f), 1f, SortingOrder.Ground);
-            shadow.transform.localPosition = center + new Vector3(0.07f, -0.10f, 0f);
-            shadow.transform.localScale = horizontal ? new Vector3(length, 1.34f, 1f) : new Vector3(1.34f, length, 1f);
-
-            var edge = SpriteFactory.Create("Road bank", parent, Shape.RoundedSquare, GetRoadEdgeColor(), 1f, SortingOrder.Ground + 1);
-            edge.transform.localPosition = center;
-            edge.transform.localScale = horizontal ? new Vector3(length, 1.22f, 1f) : new Vector3(1.22f, length, 1f);
-
             // На снегу коричневая грунтовая текстура выглядит чужеродно, поэтому ледяная
             // карта использует собственную светлую дорожку с мягкими круглыми стыками.
             Sprite texturedRoad = Theme == MapTheme.FrozenValley ? null : GetRoadTextureSprite();
@@ -224,13 +196,13 @@ namespace TowerDefense
                 renderer.sprite = texturedRoad;
                 renderer.drawMode = SpriteDrawMode.Tiled;
                 renderer.size = horizontal ? new Vector2(length, 0.94f) : new Vector2(0.94f, length);
-                renderer.sortingOrder = SortingOrder.Ground + 2;
+                renderer.sortingOrder = SortingOrder.Ground + 1;
                 renderer.color = GetRoadTint();
             }
             else
             {
                 Color roadColor = Theme == MapTheme.FrozenValley ? new Color(0.73f, 0.84f, 0.91f) : Road;
-                var road = SpriteFactory.Create("Road", parent, Shape.RoundedSquare, roadColor, 1f, SortingOrder.Ground + 2);
+                var road = SpriteFactory.Create("Road", parent, Shape.RoundedSquare, roadColor, 1f, SortingOrder.Ground + 1);
                 road.transform.localPosition = center + Vector3.up * 0.025f;
                 road.transform.localScale = horizontal ? new Vector3(length, 0.94f, 1f) : new Vector3(0.94f, length, 1f);
             }
@@ -241,13 +213,6 @@ namespace TowerDefense
             if (Theme == MapTheme.FrozenValley) return new Color(0.72f, 0.84f, 0.94f);
             if (Theme == MapTheme.AutumnRuins) return new Color(0.96f, 0.78f, 0.58f);
             return new Color(0.90f, 0.86f, 0.74f);
-        }
-
-        private Color GetRoadEdgeColor()
-        {
-            if (Theme == MapTheme.FrozenValley) return new Color(0.38f, 0.50f, 0.62f);
-            if (Theme == MapTheme.AutumnRuins) return new Color(0.42f, 0.24f, 0.13f);
-            return RoadEdge;
         }
 
         private static Sprite GetRoadTextureSprite()

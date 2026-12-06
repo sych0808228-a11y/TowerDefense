@@ -387,18 +387,17 @@ namespace TowerDefense
         private void DrawMainMenu()
         {
             DrawMenuBackground();
-            DrawDimOverlay(0.16f);
-            Rect panel = CenteredRect(760f, 720f);
+            DrawDimOverlay(0.20f);
             float breathe = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 1.8f);
             titleStyle.normal.textColor = Color.Lerp(new Color(1f, 0.70f, 0.22f), new Color(1f, 0.91f, 0.52f), breathe);
-            GUI.Box(panel, GUIContent.none, menuPanelStyle);
-
-            GUI.Label(new Rect(panel.x + 30f, panel.y + 24f, panel.width - 60f, 82f), showHelp ? "КАК ИГРАТЬ" : "REALM GUARD", titleStyle);
-            GUI.Label(new Rect(panel.x + 40f, panel.y + 102f, panel.width - 80f, 30f),
-                showHelp ? "КРАТКОЕ РУКОВОДСТВО ЗАЩИТНИКА" : "ПОСЛЕДНИЙ РУБЕЖ КОРОЛЕВСТВА", badgeStyle);
 
             if (showHelp)
             {
+                Rect panel = CenteredRect(760f, 650f);
+                GUI.Box(panel, GUIContent.none, cardStyle);
+                GUI.Label(new Rect(panel.x + 30f, panel.y + 20f, panel.width - 60f, 82f), "КАК ИГРАТЬ", titleStyle);
+                GUI.Label(new Rect(panel.x + 40f, panel.y + 96f, panel.width - 80f, 30f),
+                    "КРАТКОЕ РУКОВОДСТВО ЗАЩИТНИКА", badgeStyle);
                 DrawInfoTile(new Rect(panel.x + 45f, panel.y + 155f, 325f, 150f), "СТРОИТЕЛЬСТВО",
                     "1–4 — выбрать башню\nЛКМ — построить или выбрать\nПКМ / Esc — отменить");
                 DrawInfoTile(new Rect(panel.x + 390f, panel.y + 155f, 325f, 150f), "БАШНЯ",
@@ -407,34 +406,41 @@ namespace TowerDefense
                     "Space — начать раньше\nРанний вызов приносит золото\nПереживите все 10 волн");
                 DrawInfoTile(new Rect(panel.x + 390f, panel.y + 325f, 325f, 150f), "СПОСОБНОСТИ",
                     "R — ремонт крепости\nQ — форсаж башен\nP — пауза, F — скорость");
-                if (DrawAnimatedMenuButton(new Rect(panel.x + 70f, panel.y + 590f, panel.width - 140f, 64f),
+                if (DrawAnimatedMenuButton(new Rect(panel.x + 70f, panel.y + 555f, panel.width - 140f, 64f),
                     "НАЗАД", "ESC", ref backButtonHover)) showHelp = false;
                 return;
             }
 
-            GUI.Label(new Rect(panel.x + 55f, panel.y + 145f, panel.width - 110f, 48f),
-                "Стройте оборону, сочетайте башни и остановите десять волн тьмы.", centeredLabelStyle);
+            // Главное меню намеренно не заключено в большую рамку: фон остаётся частью композиции.
+            GUI.Label(new Rect(80f, 54f, screenWidth - 160f, 90f), "REALM GUARD", titleStyle);
+            GUI.Label(new Rect(100f, 137f, screenWidth - 200f, 30f), "ПОСЛЕДНИЙ РУБЕЖ КОРОЛЕВСТВА", badgeStyle);
+            GUI.Label(new Rect(150f, 184f, screenWidth - 300f, 54f),
+                "Выберите арену, постройте оборону и остановите десять волн тьмы.", centeredLabelStyle);
 
-            GUI.Label(new Rect(panel.x + 55f, panel.y + 198f, panel.width - 110f, 28f), "ВЫБЕРИТЕ КАРТУ", badgeStyle);
+            GUI.Label(new Rect(180f, 258f, screenWidth - 360f, 28f), "ВЫБЕРИТЕ АРЕНУ", badgeStyle);
             const float mapGap = 12f;
-            const float mapMargin = 45f;
-            float tileWidth = (panel.width - mapMargin * 2f - mapGap * 2f) / 3f;
-            float mapX = panel.x + mapMargin;
-            DrawMapChoice(new Rect(mapX, panel.y + 232f, tileWidth, 76f), MapTheme.Forest);
-            DrawMapChoice(new Rect(mapX + tileWidth + mapGap, panel.y + 232f, tileWidth, 76f), MapTheme.AutumnRuins);
-            DrawMapChoice(new Rect(mapX + (tileWidth + mapGap) * 2f, panel.y + 232f, tileWidth, 76f), MapTheme.FrozenValley);
+            const float tileWidth = 220f;
+            float mapX = (screenWidth - tileWidth * 3f - mapGap * 2f) * 0.5f;
+            DrawMapChoice(new Rect(mapX, 294f, tileWidth, 78f), MapTheme.Forest);
+            DrawMapChoice(new Rect(mapX + tileWidth + mapGap, 294f, tileWidth, 78f), MapTheme.AutumnRuins);
+            DrawMapChoice(new Rect(mapX + (tileWidth + mapGap) * 2f, 294f, tileWidth, 78f), MapTheme.FrozenValley);
 
-            GUI.Label(new Rect(panel.x + 70f, panel.y + 330f, panel.width - 140f, 46f),
+            GUI.Label(new Rect(250f, 386f, screenWidth - 500f, 38f),
                 $"ЛУЧШИЙ РЕЗУЛЬТАТ   {game.BestWave} / 10 ВОЛН", badgeStyle);
 
             const float buttonHeight = 64f;
-            const float gap = 14f;
-            float buttonX = panel.x + 70f;
-            float buttonWidth = panel.width - 140f;
-            float firstY = panel.y + 405f;
-            if (DrawAnimatedMenuButton(new Rect(buttonX, firstY, buttonWidth, buttonHeight), "НАЧАТЬ ИГРУ", "ENTER", ref playButtonHover)) game.StartGame();
-            if (DrawAnimatedMenuButton(new Rect(buttonX, firstY + buttonHeight + gap, buttonWidth, buttonHeight), "КАК ИГРАТЬ", string.Empty, ref helpButtonHover)) showHelp = true;
-            if (DrawAnimatedMenuButton(new Rect(buttonX, firstY + (buttonHeight + gap) * 2f, buttonWidth, buttonHeight), "ВЫХОД", string.Empty, ref exitButtonHover)) QuitGame();
+            const float mainWidth = 560f;
+            float mainX = (screenWidth - mainWidth) * 0.5f;
+            if (DrawAnimatedMenuButton(new Rect(mainX, 446f, mainWidth, buttonHeight), "НАЧАТЬ ИГРУ", "ENTER", ref playButtonHover)) game.StartGame();
+
+            const float secondaryGap = 14f;
+            float secondaryWidth = (mainWidth - secondaryGap) * 0.5f;
+            if (DrawAnimatedMenuButton(new Rect(mainX, 528f, secondaryWidth, 58f), "КАК ИГРАТЬ", string.Empty, ref helpButtonHover)) showHelp = true;
+            if (DrawAnimatedMenuButton(new Rect(mainX + secondaryWidth + secondaryGap, 528f, secondaryWidth, 58f), "ВЫХОД", string.Empty, ref exitButtonHover)) QuitGame();
+
+            var footerStyle = new GUIStyle(smallStyle) { alignment = TextAnchor.MiddleCenter };
+            GUI.Label(new Rect(200f, 620f, screenWidth - 400f, 26f),
+                "1–4 БАШНИ   •   SPACE ВОЛНА   •   P ПАУЗА   •   F СКОРОСТЬ", footerStyle);
         }
 
         private void DrawMapChoice(Rect rect, MapTheme theme)
@@ -442,7 +448,7 @@ namespace TowerDefense
             bool selected = game.SelectedMap == theme;
             Color old = GUI.backgroundColor;
             GUI.backgroundColor = selected ? new Color(1f, 0.78f, 0.30f) : new Color(0.72f, 0.78f, 0.80f);
-            string marker = selected ? "● " : "○ ";
+            string marker = selected ? "✓  " : string.Empty;
             var mapButtonStyle = new GUIStyle(buttonStyle)
             {
                 fontSize = 17,

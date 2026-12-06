@@ -65,6 +65,10 @@ namespace TowerDefense
 
             Instance = this;
             Application.targetFrameRate = 60;
+            // Всегда запускаем сборку в полноэкранном окне без системной рамки.
+            // PlayerPrefs Unity может помнить старый оконный режим, поэтому задаём его явно.
+            if (!Application.isBatchMode)
+                Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
             SetupCamera();
             gameObject.AddComponent<GameUI>();
             CreateLevel();
