@@ -23,6 +23,14 @@ namespace TowerDefense
         private Vector2 mouseVirtual;
         private float playButtonHover;
         private float exitButtonHover;
+        private float helpButtonHover;
+        private float backButtonHover;
+        private float resumeButtonHover;
+        private float restartButtonHover;
+        private float menuButtonHover;
+        private float replayButtonHover;
+        private float endMenuButtonHover;
+        private bool showHelp;
 
         private bool stylesReady;
         private GUIStyle panelStyle;
@@ -35,6 +43,7 @@ namespace TowerDefense
         private GUIStyle badgeStyle;
         private GUIStyle menuPanelStyle;
         private GUIStyle menuButtonStyle;
+        private GUIStyle featureValueStyle;
         private Texture2D menuBackground;
         private float noticeUntil;
         private string noticeText;
@@ -124,7 +133,8 @@ namespace TowerDefense
             switch (game.State)
             {
                 case GameState.MainMenu:
-                    if (key == KeyCode.Return || key == KeyCode.KeypadEnter) game.StartGame();
+                    if (key == KeyCode.Escape && showHelp) showHelp = false;
+                    else if (!showHelp && (key == KeyCode.Return || key == KeyCode.KeypadEnter)) game.StartGame();
                     break;
 
                 case GameState.Playing:
@@ -377,42 +387,64 @@ namespace TowerDefense
         private void DrawMainMenu()
         {
             DrawMenuBackground();
-            DrawDimOverlay(0.22f);
-            Rect panel = CenteredRect(900f, 760f);
+            DrawDimOverlay(0.16f);
+            Rect panel = CenteredRect(760f, 720f);
             float breathe = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 1.8f);
             titleStyle.normal.textColor = Color.Lerp(new Color(1f, 0.70f, 0.22f), new Color(1f, 0.91f, 0.52f), breathe);
+            GUI.Box(panel, GUIContent.none, menuPanelStyle);
 
-            GUILayout.BeginArea(panel, menuPanelStyle);
-            GUILayout.Space(20f);
-            GUILayout.Label("REALM GUARD", titleStyle);
-            GUILayout.Label("ПОСЛЕДНИЙ РУБЕЖ КОРОЛЕВСТВА", badgeStyle);
-            GUILayout.Label("Защитите крепость от десяти волн тьмы", centeredLabelStyle);
-            GUILayout.Space(20f);
-            GUILayout.Label(
-                "• Стройте башни на траве за золото.\n" +
-                "• За каждого врага — золото, за пройденную волну — бонус.\n" +
-                "• Комбо: пушка раскалывает замороженных врагов и наносит +50% урона.\n" +
-                "• Вызовите волну раньше и получите золото за оставшиеся секунды.\n" +
-                "• Ремонтируйте крепость [R] и включайте форсаж башен [Q].\n" +
-                "• Переживите 10 волн — победа. Замок разрушен — поражение.\n\n" +
-                "<b>Управление:</b> ЛКМ — построить / выбрать башню, ПКМ или Esc — отмена,\n" +
-                "1–4 — башни, Space — волна раньше, U — улучшить, Del — продать,\n" +
-                "P — пауза, F — ускорение x2.", labelStyle);
-            GUILayout.Space(15f);
-            GUILayout.Label($"Рекорд: пройдено волн — {game.BestWave} из 10", centeredLabelStyle);
-            GUILayout.FlexibleSpace();
-            GUILayout.Space(150f);
-            GUILayout.EndArea();
+            GUI.Label(new Rect(panel.x + 30f, panel.y + 24f, panel.width - 60f, 82f), showHelp ? "КАК ИГРАТЬ" : "REALM GUARD", titleStyle);
+            GUI.Label(new Rect(panel.x + 40f, panel.y + 102f, panel.width - 80f, 30f),
+                showHelp ? "КРАТКОЕ РУКОВОДСТВО ЗАЩИТНИКА" : "ПОСЛЕДНИЙ РУБЕЖ КОРОЛЕВСТВА", badgeStyle);
 
-            const float menuButtonHeight = 62f;
-            const float menuButtonGap = 18f;
-            const float menuBottomMargin = 16f;
-            float exitY = panel.yMax - menuBottomMargin - menuButtonHeight;
-            float playY = exitY - menuButtonGap - menuButtonHeight;
-            var playRect = new Rect(panel.x + 30f, playY, panel.width - 60f, menuButtonHeight);
-            var exitRect = new Rect(panel.x + 30f, exitY, panel.width - 60f, menuButtonHeight);
-            if (DrawAnimatedMenuButton(playRect, "НАЧАТЬ ИГРУ", "ENTER", ref playButtonHover)) game.StartGame();
-            if (DrawAnimatedMenuButton(exitRect, "ВЫХОД", string.Empty, ref exitButtonHover)) QuitGame();
+            if (showHelp)
+            {
+                DrawInfoTile(new Rect(panel.x + 45f, panel.y + 155f, 325f, 150f), "СТРОИТЕЛЬСТВО",
+                    "1–4 — выбрать башню\nЛКМ — построить или выбрать\nПКМ / Esc — отменить");
+                DrawInfoTile(new Rect(panel.x + 390f, panel.y + 155f, 325f, 150f), "БАШНЯ",
+                    "U — улучшить\nDelete — продать\nБелое кольцо — радиус атаки");
+                DrawInfoTile(new Rect(panel.x + 45f, panel.y + 325f, 325f, 150f), "ВОЛНЫ",
+                    "Space — начать раньше\nРанний вызов приносит золото\nПереживите все 10 волн");
+                DrawInfoTile(new Rect(panel.x + 390f, panel.y + 325f, 325f, 150f), "СПОСОБНОСТИ",
+                    "R — ремонт крепости\nQ — форсаж башен\nP — пауза, F — скорость");
+                if (DrawAnimatedMenuButton(new Rect(panel.x + 70f, panel.y + 590f, panel.width - 140f, 64f),
+                    "НАЗАД", "ESC", ref backButtonHover)) showHelp = false;
+                return;
+            }
+
+            GUI.Label(new Rect(panel.x + 55f, panel.y + 145f, panel.width - 110f, 48f),
+                "Стройте оборону, сочетайте башни и остановите десять волн тьмы.", centeredLabelStyle);
+
+            float tileWidth = 200f;
+            DrawFeatureTile(new Rect(panel.x + 55f, panel.y + 215f, tileWidth, 94f), "10", "ВОЛН");
+            DrawFeatureTile(new Rect(panel.x + 280f, panel.y + 215f, tileWidth, 94f), "4", "ТИПА БАШЕН");
+            DrawFeatureTile(new Rect(panel.x + 505f, panel.y + 215f, tileWidth, 94f), "+50%", "ЛЕДЯНОЕ КОМБО");
+
+            GUI.Label(new Rect(panel.x + 70f, panel.y + 330f, panel.width - 140f, 46f),
+                $"ЛУЧШИЙ РЕЗУЛЬТАТ   {game.BestWave} / 10 ВОЛН", badgeStyle);
+
+            const float buttonHeight = 64f;
+            const float gap = 14f;
+            float buttonX = panel.x + 70f;
+            float buttonWidth = panel.width - 140f;
+            float firstY = panel.y + 405f;
+            if (DrawAnimatedMenuButton(new Rect(buttonX, firstY, buttonWidth, buttonHeight), "НАЧАТЬ ИГРУ", "ENTER", ref playButtonHover)) game.StartGame();
+            if (DrawAnimatedMenuButton(new Rect(buttonX, firstY + buttonHeight + gap, buttonWidth, buttonHeight), "КАК ИГРАТЬ", string.Empty, ref helpButtonHover)) showHelp = true;
+            if (DrawAnimatedMenuButton(new Rect(buttonX, firstY + (buttonHeight + gap) * 2f, buttonWidth, buttonHeight), "ВЫХОД", string.Empty, ref exitButtonHover)) QuitGame();
+        }
+
+        private void DrawFeatureTile(Rect rect, string value, string caption)
+        {
+            GUI.Box(rect, GUIContent.none, cardStyle);
+            GUI.Label(new Rect(rect.x, rect.y + 6f, rect.width, 50f), value, featureValueStyle);
+            GUI.Label(new Rect(rect.x + 8f, rect.y + 59f, rect.width - 16f, 26f), caption, badgeStyle);
+        }
+
+        private void DrawInfoTile(Rect rect, string title, string body)
+        {
+            GUI.Box(rect, GUIContent.none, cardStyle);
+            GUI.Label(new Rect(rect.x + 16f, rect.y + 10f, rect.width - 32f, 30f), title, badgeStyle);
+            GUI.Label(new Rect(rect.x + 20f, rect.y + 43f, rect.width - 40f, rect.height - 52f), body, centeredLabelStyle);
         }
 
         private bool DrawAnimatedMenuButton(Rect rect, string text, string keyHint, ref float hoverAmount)
@@ -475,40 +507,35 @@ namespace TowerDefense
         private void DrawPauseMenu()
         {
             DrawDimOverlay(0.5f);
-            GUILayout.BeginArea(CenteredRect(520f, 420f), panelStyle);
-            GUILayout.Space(20f);
-            GUILayout.Label("Пауза", titleStyle);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("ПРОДОЛЖИТЬ   [ESC]", menuButtonStyle, GUILayout.Height(65f))) game.TogglePause();
-            GUILayout.Space(10f);
-            if (GUILayout.Button("НАЧАТЬ ЗАНОВО", menuButtonStyle, GUILayout.Height(65f))) game.StartGame();
-            GUILayout.Space(10f);
-            if (GUILayout.Button("В ГЛАВНОЕ МЕНЮ", menuButtonStyle, GUILayout.Height(65f))) game.GoToMainMenu();
-            GUILayout.Space(10f);
-            GUILayout.EndArea();
+            Rect panel = CenteredRect(620f, 540f);
+            GUI.Box(panel, GUIContent.none, menuPanelStyle);
+            GUI.Label(new Rect(panel.x + 30f, panel.y + 35f, panel.width - 60f, 85f), "ПАУЗА", titleStyle);
+            GUI.Label(new Rect(panel.x + 40f, panel.y + 120f, panel.width - 80f, 35f), "БИТВА ПРИОСТАНОВЛЕНА", badgeStyle);
+            float x = panel.x + 55f;
+            float w = panel.width - 110f;
+            if (DrawAnimatedMenuButton(new Rect(x, panel.y + 200f, w, 66f), "ПРОДОЛЖИТЬ", "ESC", ref resumeButtonHover)) game.TogglePause();
+            if (DrawAnimatedMenuButton(new Rect(x, panel.y + 284f, w, 66f), "НАЧАТЬ ЗАНОВО", string.Empty, ref restartButtonHover)) game.StartGame();
+            if (DrawAnimatedMenuButton(new Rect(x, panel.y + 368f, w, 66f), "В ГЛАВНОЕ МЕНЮ", string.Empty, ref menuButtonHover)) game.GoToMainMenu();
         }
 
         private void DrawEndScreen(bool victory)
         {
             DrawDimOverlay(0.6f);
-            GUILayout.BeginArea(CenteredRect(620f, 560f), panelStyle);
-            GUILayout.Space(20f);
+            Rect panel = CenteredRect(680f, 650f);
+            GUI.Box(panel, GUIContent.none, menuPanelStyle);
             string title = victory ? "<color=#7CFC7C>ПОБЕДА!</color>" : "<color=#FF6B6B>ПОРАЖЕНИЕ</color>";
-            GUILayout.Label(title, titleStyle);
-            GUILayout.Label(victory ? "Замок выстоял все волны!" : "Враги разрушили замок.", centeredLabelStyle);
-            GUILayout.Space(20f);
-            GUILayout.Label(
-                $"Пройдено волн: {game.Waves.WavesCleared} из {game.Waves.TotalWaves}\n" +
-                $"Убито врагов: {game.EnemiesKilled}\n" +
-                $"Заработано золота: {game.Economy.TotalEarned}\n" +
-                $"Здоровье замка: {Mathf.CeilToInt(game.PlayerBase.Health)}/{GameManager.BaseHealth}",
-                centeredLabelStyle);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("ИГРАТЬ СНОВА", menuButtonStyle, GUILayout.Height(65f))) game.StartGame();
-            GUILayout.Space(10f);
-            if (GUILayout.Button("В ГЛАВНОЕ МЕНЮ", menuButtonStyle, GUILayout.Height(65f))) game.GoToMainMenu();
-            GUILayout.Space(10f);
-            GUILayout.EndArea();
+            GUI.Label(new Rect(panel.x + 30f, panel.y + 30f, panel.width - 60f, 90f), title, titleStyle);
+            GUI.Label(new Rect(panel.x + 40f, panel.y + 120f, panel.width - 80f, 38f),
+                victory ? "КРЕПОСТЬ ВЫСТОЯЛА" : "ОБОРОНА ПАЛА", badgeStyle);
+            DrawFeatureTile(new Rect(panel.x + 50f, panel.y + 185f, 180f, 100f), game.Waves.WavesCleared.ToString(), "ВОЛН ПРОЙДЕНО");
+            DrawFeatureTile(new Rect(panel.x + 250f, panel.y + 185f, 180f, 100f), game.EnemiesKilled.ToString(), "ВРАГОВ УБИТО");
+            DrawFeatureTile(new Rect(panel.x + 450f, panel.y + 185f, 180f, 100f), game.Economy.TotalEarned.ToString(), "ЗОЛОТА ДОБЫТО");
+            GUI.Label(new Rect(panel.x + 50f, panel.y + 315f, panel.width - 100f, 45f),
+                $"ЗДОРОВЬЕ КРЕПОСТИ   {Mathf.CeilToInt(game.PlayerBase.Health)} / {GameManager.BaseHealth:0}", centeredLabelStyle);
+            float x = panel.x + 60f;
+            float w = panel.width - 120f;
+            if (DrawAnimatedMenuButton(new Rect(x, panel.y + 405f, w, 66f), "ИГРАТЬ СНОВА", string.Empty, ref replayButtonHover)) game.StartGame();
+            if (DrawAnimatedMenuButton(new Rect(x, panel.y + 489f, w, 66f), "В ГЛАВНОЕ МЕНЮ", string.Empty, ref endMenuButtonHover)) game.GoToMainMenu();
         }
 
         private void DrawDimOverlay(float alpha)
@@ -583,6 +610,8 @@ namespace TowerDefense
             menuButtonStyle.normal.background = MakeFramedTexture(new Color(0.20f, 0.28f, 0.25f), new Color(0.72f, 0.53f, 0.20f));
             menuButtonStyle.hover.background = MakeFramedTexture(new Color(0.29f, 0.40f, 0.32f), new Color(1f, 0.80f, 0.30f));
             menuButtonStyle.hover.textColor = new Color(1f, 0.90f, 0.52f);
+            featureValueStyle = new GUIStyle(centeredLabelStyle) { fontSize = 36, fontStyle = FontStyle.Bold };
+            featureValueStyle.normal.textColor = new Color(1f, 0.80f, 0.30f);
 
             stylesReady = true;
         }
