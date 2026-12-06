@@ -42,6 +42,7 @@ namespace TowerDefense
             TestProceduralSprites();
             TestBaseRepair();
             TestOverdriveMath();
+            TestSpawnAnimation();
         }
 
         private static void TestEconomy()
@@ -122,6 +123,14 @@ namespace TowerDefense
             Expect(Mathf.Approximately(Tower.FireRateMultiplier, 1.75f), "Боевой режим должен ускорять башни");
             Tower.FireRateMultiplier = 1f;
             Pass(nameof(TestOverdriveMath));
+        }
+
+        private static void TestSpawnAnimation()
+        {
+            Expect(Mathf.Approximately(Enemy.CalculateSpawnScale(0f), 0.05f), "Враг должен начинать почти невидимым");
+            Expect(Enemy.CalculateSpawnScale(0.5f) > 0.5f, "В середине материализации враг должен увеличиваться");
+            Expect(Mathf.Approximately(Enemy.CalculateSpawnScale(1f), 1f), "Материализация должна завершаться обычным масштабом");
+            Pass(nameof(TestSpawnAnimation));
         }
 
         private static void Expect(bool condition, string message)

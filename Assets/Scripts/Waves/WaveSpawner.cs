@@ -147,7 +147,7 @@ namespace TowerDefense
             float radiusSquared = radius * radius; // сравниваем квадраты — не нужно считать корень
             foreach (Enemy enemy in activeEnemies)
             {
-                if (enemy != null && enemy.IsAlive && (enemy.transform.position - center).sqrMagnitude <= radiusSquared)
+                if (enemy != null && enemy.IsAlive && !enemy.IsSpawning && (enemy.transform.position - center).sqrMagnitude <= radiusSquared)
                     result.Add(enemy);
             }
             return result;

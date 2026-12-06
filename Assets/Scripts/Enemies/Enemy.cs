@@ -11,6 +11,7 @@ namespace TowerDefense
     /// </summary>
     public abstract class Enemy : MonoBehaviour, IDamageable, ISlowable
     {
+        public const float SpawnDuration = 0.55f;
         private static readonly Color FrozenTint = new Color(0.55f, 0.85f, 1f);
 
         /// <summary>Враг убит. На событие подписан WaveSpawner.</summary>
@@ -28,6 +29,7 @@ namespace TowerDefense
         public int DamageToBase => Stats.DamageToBase;
         public bool IsAlive => Health > 0f && !reachedEnd;
         public bool IsSlowed => slowTimer > 0f;
+        public bool IsSpawning => spawnTimer > 0f;
 
         /// <summary>Сколько клеток враг уже прошёл. Башни стреляют по тому, кто ближе к замку.</summary>
         public float DistanceTravelled { get; private set; }
@@ -41,6 +43,7 @@ namespace TowerDefense
         private float slowTimer;
         private float hitFlashTimer;
         private HealthBar healthBar;
+        private float spawnTimer;
 
         public void Init(IReadOnlyList<Vector3> path, float healthMultiplier)
         {
@@ -51,16 +54,35 @@ namespace TowerDefense
 
             BuildVisual();
             healthBar = new HealthBar(transform, Stats.Size * 0.5f + 0.15f, Mathf.Max(0.6f, Stats.Size));
+            spawnTimer = SpawnDuration;
+            transform.localScale = Vector3.one * 0.05f;
+            ExpandEffect.Spawn(transform.position, Shape.Ring, new Color(0.72f, 0.35f, 1f, 0.9f), 0.15f, Stats.Size * 1.8f, SpawnDuration);
         }
 
         protected virtual void Update()
         {
             if (!IsAlive) return;
 
+            if (spawnTimer > 0f)
+            {
+                spawnTimer = Mathf.Max(0f, spawnTimer - Time.deltaTime);
+                float progress = 1f - spawnTimer / SpawnDuration;
+                transform.localScale = Vector3.one * CalculateSpawnScale(progress);
+                if (spawnTimer <= 0f) transform.localScale = Vector3.one;
+                return;
+            }
+
             UpdateSlow();
             Move();
             UpdateColor();
             healthBar.SetValue(Health / MaxHealth);
+        }
+
+        public static float CalculateSpawnScale(float progress)
+        {
+            progress = Mathf.Clamp01(progress);
+            float smooth = progress * progress * (3f - 2f * progress);
+            return Mathf.Max(0.05f, smooth + Mathf.Sin(progress * Mathf.PI) * 0.16f);
         }
 
         private void Move()
