@@ -109,9 +109,18 @@ namespace TowerDefense
 
         private void BuildPlatform()
         {
-            SpriteFactory.Create("Shadow", transform, Shape.RoundedSquare, new Color(0f, 0f, 0f, 0.25f), 0.9f, SortingOrder.Tower - 1)
-                .transform.localPosition = new Vector3(0.05f, -0.06f, 0f);
-            SpriteFactory.Create("Platform", transform, Shape.RoundedSquare, PlatformColor, 0.86f, SortingOrder.Tower);
+            SpriteFactory.Create("Shadow", transform, Shape.Hexagon, new Color(0f, 0f, 0f, 0.3f), 0.96f, SortingOrder.Tower - 2)
+                .transform.localPosition = new Vector3(0.06f, -0.08f, 0f);
+            SpriteFactory.Create("Platform Rim", transform, Shape.Hexagon, new Color(0.16f, 0.16f, 0.18f), 0.94f, SortingOrder.Tower - 1);
+            SpriteFactory.Create("Platform", transform, Shape.Hexagon, PlatformColor, 0.82f, SortingOrder.Tower);
+            SpriteFactory.Create("Metal Ring", transform, Shape.Ring, new Color(0.58f, 0.54f, 0.45f), 0.66f, SortingOrder.Tower + 1);
+
+            for (int i = 0; i < 6; i++)
+            {
+                float angle = i * Mathf.PI / 3f;
+                var bolt = SpriteFactory.Create("Bolt", transform, Shape.Circle, new Color(0.82f, 0.76f, 0.58f), 0.07f, SortingOrder.Tower + 2);
+                bolt.transform.localPosition = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * 0.34f;
+            }
         }
 
         /// <summary>Создаёт верхнюю часть башни: ствол и «голову» цвета башни. Возвращает то, что будет поворачиваться.</summary>
@@ -120,11 +129,18 @@ namespace TowerDefense
             var head = new GameObject("Head").transform;
             head.SetParent(transform, false);
 
-            var barrel = SpriteFactory.Create("Barrel", head, Shape.Square, SpriteFactory.Darken(Info.Color, 0.6f), 1f, SortingOrder.TowerHead);
+            var barrelOutline = SpriteFactory.Create("Barrel Outline", head, Shape.RoundedSquare, new Color(0.1f, 0.1f, 0.12f), 1f, SortingOrder.TowerHead);
+            barrelOutline.transform.localScale = new Vector3(BarrelLength + 0.06f, BarrelWidth + 0.07f, 1f);
+            barrelOutline.transform.localPosition = new Vector3(BarrelLength / 2f, 0f, 0f);
+
+            var barrel = SpriteFactory.Create("Barrel", head, Shape.RoundedSquare, SpriteFactory.Darken(Info.Color, 0.6f), 1f, SortingOrder.TowerHead + 1);
             barrel.transform.localScale = new Vector3(BarrelLength, BarrelWidth, 1f);
             barrel.transform.localPosition = new Vector3(BarrelLength / 2f, 0f, 0f);
 
-            SpriteFactory.Create("Top", head, Shape.Circle, Info.Color, 0.5f, SortingOrder.TowerHead + 1);
+            SpriteFactory.Create("Top Outline", head, Shape.Circle, new Color(0.1f, 0.1f, 0.12f), 0.58f, SortingOrder.TowerHead + 1);
+            SpriteFactory.Create("Top", head, Shape.Circle, Info.Color, 0.5f, SortingOrder.TowerHead + 2);
+            var shine = SpriteFactory.Create("Top Shine", head, Shape.Circle, new Color(1f, 1f, 1f, 0.32f), 0.13f, SortingOrder.TowerHead + 3);
+            shine.transform.localPosition = new Vector3(-0.12f, 0.13f, 0f);
             return head;
         }
 

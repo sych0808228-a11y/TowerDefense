@@ -1,0 +1,104 @@
+using System;
+using UnityEditor;
+using UnityEngine;
+
+namespace TowerDefense
+{
+    /// <summary>Встроенные unit/smoke-тесты без внешних пакетов.</summary>
+    public static class ProjectTests
+    {
+        private static int passed;
+
+        [MenuItem("Tools/Tower Defense/Run Tests")]
+        public static void RunFromMenu()
+        {
+            RunAll();
+            EditorUtility.DisplayDialog("Tower Defense Tests", $"Успешно: {passed} тестов", "OK");
+        }
+
+        public static void RunBatchTests()
+        {
+            try
+            {
+                RunAll();
+                Debug.Log($"TOWER_DEFENSE_TESTS_PASSED: {passed}");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        private static void RunAll()
+        {
+            passed = 0;
+            TestEconomy();
+            TestLevelMap();
+            TestWaveConfiguration();
+            TestFrozenShatter();
+            TestProceduralSprites();
+        }
+
+        private static void TestEconomy()
+        {
+            var economy = new Economy(100);
+            Expect(economy.TrySpend(60), "Покупка при достаточном золоте должна проходить");
+            Expect(economy.Gold == 40, "После покупки должно остаться 40 золота");
+            Expect(!economy.TrySpend(50), "Нельзя потратить больше имеющегося золота");
+            economy.Earn(15);
+            Expect(economy.Gold == 55 && economy.TotalEarned == 15, "Доход учитывается неверно");
+            Pass(nameof(TestEconomy));
+        }
+
+        private static void TestLevelMap()
+        {
+            var map = new LevelMap();
+            Expect(map.Waypoints.Count >= 2, "Маршрут должен содержать точки");
+            Expect(!map.CanBuild(map.BaseCell), "На дороге у замка строить нельзя");
+            Expect(map.CanBuild(new Vector2Int(0, 0)), "Свободная клетка травы должна быть доступна");
+            Expect(LevelMap.WorldToCell(LevelMap.CellToWorld(new Vector2Int(4, 5))) == new Vector2Int(4, 5),
+                "Преобразование координат клетки должно быть обратимым");
+            Pass(nameof(TestLevelMap));
+        }
+
+        private static void TestWaveConfiguration()
+        {
+            var waves = WaveConfig.CreateWaves();
+            Expect(waves.Count == 10, "Для завершённой игры требуется ровно 10 волн");
+            Expect(waves[0].HealthMultiplier < waves[9].HealthMultiplier, "Сложность волн должна расти");
+            Pass(nameof(TestWaveConfiguration));
+        }
+
+        private static void TestFrozenShatter()
+        {
+            Expect(Mathf.Approximately(CannonBall.CalculateDamage(20f, false), 20f),
+                "Обычная цель не должна получать бонусный урон");
+            Expect(Mathf.Approximately(CannonBall.CalculateDamage(20f, true), 30f),
+                "Замедленная цель должна получить +50% урона");
+            Pass(nameof(TestFrozenShatter));
+        }
+
+        private static void TestProceduralSprites()
+        {
+            foreach (Shape shape in Enum.GetValues(typeof(Shape)))
+            {
+                Sprite sprite = SpriteFactory.Get(shape);
+                Expect(sprite != null && sprite.texture != null, $"Не создан спрайт {shape}");
+            }
+            Pass(nameof(TestProceduralSprites));
+        }
+
+        private static void Expect(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException("TEST FAILED: " + message);
+        }
+
+        private static void Pass(string testName)
+        {
+            passed++;
+            Debug.Log("TEST PASSED: " + testName);
+        }
+    }
+}

@@ -12,8 +12,10 @@
 # Файлы IDE (Visual Studio / Rider генерируют их заново)
 .vs/
 .idea/
+.vscode/
 *.csproj
 *.sln
+*.slnx
 *.suo
 *.user
 *.pidb
@@ -31,3 +33,6 @@
 crashlytics-buildid.txt
 .DS_Store
 Thumbs.db
+unity-*.log
+runtime-test.log
+TestResults/

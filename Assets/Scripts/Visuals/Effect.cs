@@ -55,6 +55,9 @@ namespace TowerDefense
         public static void SpawnFrostPulse(Vector3 position, float radius) =>
             ExpandEffect.Spawn(position, Shape.Ring, new Color(0.6f, 0.9f, 1f, 0.9f), 0.3f, radius * 2f, 0.5f);
 
+        public static void SpawnIceShatter(Vector3 position, float size) =>
+            ExpandEffect.Spawn(position, Shape.Star, new Color(0.65f, 0.95f, 1f, 0.95f), size * 0.25f, size, 0.28f);
+
         public static void SpawnBurst(Vector3 position, Color color, float size) =>
             ExpandEffect.Spawn(position, Shape.Circle, color, size, size * 1.8f, 0.25f);
 

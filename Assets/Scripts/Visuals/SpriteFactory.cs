@@ -9,7 +9,10 @@ namespace TowerDefense
         RoundedSquare,
         Circle,
         Ring,
-        Diamond
+        Diamond,
+        Triangle,
+        Hexagon,
+        Star
     }
 
     /// <summary>
@@ -95,6 +98,24 @@ namespace TowerDefense
 
                 case Shape.Diamond:
                     return Mathf.Clamp01((radius - (Mathf.Abs(dx) + Mathf.Abs(dy))) * 0.7f);
+
+                case Shape.Triangle:
+                    // Равнобедренный треугольник, направленный вверх.
+                    float triangleHalfWidth = (radius - dy) * 0.58f;
+                    float triangleEdge = Mathf.Min(dy + radius, triangleHalfWidth - Mathf.Abs(dx));
+                    return Mathf.Clamp01(triangleEdge);
+
+                case Shape.Hexagon:
+                    // Signed-distance приближение правильного шестиугольника.
+                    float hx = Mathf.Abs(dx);
+                    float hy = Mathf.Abs(dy);
+                    float hexDistance = Mathf.Max(hx * 0.8660254f + hy * 0.5f, hy);
+                    return Mathf.Clamp01(radius - hexDistance);
+
+                case Shape.Star:
+                    float angle = Mathf.Atan2(dy, dx);
+                    float starRadius = radius * (0.62f + 0.38f * Mathf.Abs(Mathf.Cos(angle * 5f)));
+                    return Mathf.Clamp01(starRadius - distance);
 
                 default:
                     return 1f;

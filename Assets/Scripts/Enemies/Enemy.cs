@@ -138,21 +138,39 @@ namespace TowerDefense
             Destroy(gameObject);
         }
 
-        /// <summary>Внешний вид по умолчанию: тень, круглое тело и глаза. Наследники добавляют детали.</summary>
+        /// <summary>Внешний вид по умолчанию: тень, лапы, контур, тело, лицо и блик. Наследники добавляют детали.</summary>
         protected virtual void BuildVisual()
         {
             float size = Stats.Size;
 
-            SpriteFactory.Create("Shadow", transform, Shape.Circle, new Color(0f, 0f, 0f, 0.25f), size * 1.05f, SortingOrder.Enemy - 1)
-                .transform.localPosition = new Vector3(0.04f, -0.06f, 0f);
+            SpriteFactory.Create("Shadow", transform, Shape.Circle, new Color(0f, 0f, 0f, 0.3f), size * 1.12f, SortingOrder.Enemy - 3)
+                .transform.localPosition = new Vector3(0.06f, -0.09f, 0f);
+
+            Color outline = SpriteFactory.Darken(Stats.Color, 0.42f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var foot = SpriteFactory.Create("Foot", transform, Shape.RoundedSquare, outline, size * 0.3f, SortingOrder.Enemy - 1);
+                foot.transform.localPosition = new Vector3(side * size * 0.23f, -size * 0.38f, 0f);
+                foot.transform.localScale = new Vector3(size * 0.34f, size * 0.2f, 1f);
+            }
+
+            SpriteFactory.Create("Outline", transform, Shape.Circle, outline, size * 1.12f, SortingOrder.Enemy - 1);
             Body = SpriteFactory.Create("Body", transform, Shape.Circle, Stats.Color, size, SortingOrder.Enemy);
+
+            var highlight = SpriteFactory.Create("Highlight", transform, Shape.Circle, new Color(1f, 1f, 1f, 0.28f), size * 0.26f, SortingOrder.Enemy + 1);
+            highlight.transform.localPosition = new Vector3(-size * 0.22f, size * 0.24f, 0f);
 
             for (int side = -1; side <= 1; side += 2)
             {
-                var eye = SpriteFactory.Create("Eye", transform, Shape.Circle, Color.white, size * 0.28f, SortingOrder.Enemy + 2);
+                var eye = SpriteFactory.Create("Eye", transform, Shape.Circle, new Color(1f, 0.96f, 0.82f), size * 0.25f, SortingOrder.Enemy + 2);
                 eye.transform.localPosition = new Vector3(side * size * 0.18f, size * 0.12f, 0f);
-                SpriteFactory.Create("Pupil", eye.transform, Shape.Circle, Color.black, 0.5f, SortingOrder.Enemy + 3);
+                var pupil = SpriteFactory.Create("Pupil", eye.transform, Shape.Circle, new Color(0.08f, 0.06f, 0.08f), 0.48f, SortingOrder.Enemy + 3);
+                pupil.transform.localPosition = new Vector3(0.08f, -0.04f, 0f);
             }
+
+            var mouth = SpriteFactory.Create("Mouth", transform, Shape.RoundedSquare, outline, 1f, SortingOrder.Enemy + 2);
+            mouth.transform.localPosition = new Vector3(0f, -size * 0.18f, 0f);
+            mouth.transform.localScale = new Vector3(size * 0.28f, size * 0.055f, 1f);
         }
     }
 }

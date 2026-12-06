@@ -26,8 +26,16 @@ namespace TowerDefense
 
         protected override Transform BuildHead()
         {
-            var crystal = SpriteFactory.Create("Crystal", transform, Shape.Diamond, Info.Color, 0.6f, SortingOrder.TowerHead);
-            SpriteFactory.Create("Crystal Core", crystal.transform, Shape.Diamond, Color.white, 0.45f, SortingOrder.TowerHead + 1);
+            SpriteFactory.Create("Frozen Base", transform, Shape.Star, new Color(0.38f, 0.72f, 0.95f), 0.72f, SortingOrder.TowerHead);
+            var crystal = SpriteFactory.Create("Crystal", transform, Shape.Diamond, Info.Color, 0.62f, SortingOrder.TowerHead + 1);
+            SpriteFactory.Create("Crystal Core", crystal.transform, Shape.Diamond, Color.white, 0.42f, SortingOrder.TowerHead + 2);
+
+            for (int i = 0; i < 3; i++)
+            {
+                float angle = i * Mathf.PI * 2f / 3f;
+                var shard = SpriteFactory.Create("Orbiting Shard", crystal.transform, Shape.Diamond, new Color(0.7f, 0.95f, 1f), 0.18f, SortingOrder.TowerHead + 2);
+                shard.transform.localPosition = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * 0.52f;
+            }
             crystal.gameObject.AddComponent<Spinner>().DegreesPerSecond = 45f;
             return null;
         }
