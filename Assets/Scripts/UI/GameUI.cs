@@ -404,8 +404,13 @@ namespace TowerDefense
             GUILayout.Space(150f);
             GUILayout.EndArea();
 
-            var playRect = new Rect(panel.x + 30f, panel.yMax - 142f, panel.width - 60f, 72f);
-            var exitRect = new Rect(panel.x + 30f, panel.yMax - 62f, panel.width - 60f, 48f);
+            const float menuButtonHeight = 62f;
+            const float menuButtonGap = 18f;
+            const float menuBottomMargin = 16f;
+            float exitY = panel.yMax - menuBottomMargin - menuButtonHeight;
+            float playY = exitY - menuButtonGap - menuButtonHeight;
+            var playRect = new Rect(panel.x + 30f, playY, panel.width - 60f, menuButtonHeight);
+            var exitRect = new Rect(panel.x + 30f, exitY, panel.width - 60f, menuButtonHeight);
             if (DrawAnimatedMenuButton(playRect, "НАЧАТЬ ИГРУ", "ENTER", ref playButtonHover)) game.StartGame();
             if (DrawAnimatedMenuButton(exitRect, "ВЫХОД", string.Empty, ref exitButtonHover)) QuitGame();
         }
