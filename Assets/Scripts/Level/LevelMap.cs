@@ -19,6 +19,9 @@ namespace TowerDefense
     {
         public const int Width = 18;
         public const int Height = 10;
+        // Полный видимый мир камеры, включая поля слева от портала и справа под интерфейсом.
+        private const float BackgroundWidth = 25f;
+        private static readonly Vector3 BackgroundCenter = new Vector3(9.2f, 3.95f, 0f);
 
         // Повороты дороги в координатах клеток. Между соседними точками дорога идёт по прямой.
         private static readonly Vector2Int[] ForestPath =
@@ -123,14 +126,13 @@ namespace TowerDefense
             if (!hasArtTerrain)
             {
                 var meadow = SpriteFactory.Create("Continuous Meadow", root, Shape.RoundedSquare, GrassDark, 1f, SortingOrder.Ground);
-                meadow.transform.localPosition = new Vector3((Width - 1) / 2f, (Height - 1) / 2f, 0f);
-                meadow.transform.localScale = new Vector3(Width, Height, 1f);
+                meadow.transform.localPosition = BackgroundCenter;
+                meadow.transform.localScale = new Vector3(BackgroundWidth, BackgroundWidth / (16f / 9f), 1f);
             }
 
-            // Дорога начинается за левой границей камеры: между краем экрана,
-            // порталом и первым тайлом не остаётся пустой полосы или круглого торца.
-            var offscreenEntrance = new Vector2Int(-4, pathCorners[0].y);
-            DrawRoadSegment(root, offscreenEntrance, pathCorners[0]);
+            // Дорога начинается у портала. Пространство до края экрана закрывает цельный
+            // фон ландшафта, а не искусственная заплатка из дорожного тайла.
+            DrawRoadSegment(root, SpawnCell, pathCorners[0]);
             for (int i = 1; i < pathCorners.Length; i++) DrawRoadSegment(root, pathCorners[i - 1], pathCorners[i]);
 
             for (int x = 0; x < Width; x++)
@@ -170,10 +172,12 @@ namespace TowerDefense
 
             var terrainObject = new GameObject("Painted Forest Terrain");
             terrainObject.transform.SetParent(parent, false);
-            terrainObject.transform.localPosition = new Vector3((Width - 1) * 0.5f, (Height - 1) * 0.5f, 0f);
+            terrainObject.transform.localPosition = BackgroundCenter;
 
             var renderer = terrainObject.AddComponent<SpriteRenderer>();
-            float pixelsPerUnit = texture.width / (Width + 2.2f);
+            // Изображения карт имеют формат 16:9. Этот размер немного превышает
+            // максимальную область камеры, поэтому фон закрывает её целиком без полос.
+            float pixelsPerUnit = texture.width / BackgroundWidth;
             renderer.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), pixelsPerUnit);
             renderer.sortingOrder = SortingOrder.Ground;
             return true;
