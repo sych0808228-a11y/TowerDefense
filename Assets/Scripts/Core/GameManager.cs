@@ -23,7 +23,7 @@ namespace TowerDefense
         private const float RightSidebarMargin = 3.4f;
 
         private static readonly Rect ViewArea = Rect.MinMaxRect(
-            -1.6f, -0.5f - BottomMargin,
+            -2.6f, -0.5f - BottomMargin,
             LevelMap.Width - 0.4f + RightSidebarMargin, LevelMap.Height - 0.5f + TopMargin);
 
         /// <summary>Единственный экземпляр (паттерн Singleton) — к нему обращаются эффекты и снаряды.</summary>

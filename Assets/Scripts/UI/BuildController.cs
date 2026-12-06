@@ -134,6 +134,9 @@ namespace TowerDefense
 
             Tower tower = TowerFactory.Create(type, cell, towerParent, enemies);
             map.SetTower(cell, tower);
+            // Постройка одноразовая: после установки игрок снова выбирает башню в магазине.
+            SelectedBuildType = null;
+            SelectedTower = tower;
         }
 
         public void UpgradeSelected()

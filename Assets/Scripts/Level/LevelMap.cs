@@ -21,9 +21,10 @@ namespace TowerDefense
             new Vector2Int(15, 6), new Vector2Int(17, 6)
         };
 
-        private static readonly Color GrassLight = new Color(0.40f, 0.66f, 0.32f);
-        private static readonly Color GrassDark = new Color(0.36f, 0.61f, 0.29f);
-        private static readonly Color Road = new Color(0.82f, 0.71f, 0.49f);
+        private static readonly Color GrassLight = new Color(0.31f, 0.53f, 0.25f);
+        private static readonly Color GrassDark = new Color(0.27f, 0.47f, 0.22f);
+        private static readonly Color Road = new Color(0.67f, 0.51f, 0.30f);
+        private static readonly Color RoadEdge = new Color(0.35f, 0.28f, 0.17f);
 
         private readonly bool[,] isPath = new bool[Width, Height];
         private readonly Tower[,] towers = new Tower[Width, Height];
@@ -36,8 +37,9 @@ namespace TowerDefense
 
         public LevelMap()
         {
-            // Враги появляются из портала за левым краем карты.
-            waypoints.Add(CellToWorld(SpawnCell) + Vector3.left * 0.5f);
+            // Первый waypoint совпадает с центром портала: враг не приезжает из-за границы карты,
+            // а материализуется внутри портала и оттуда выходит на дорогу.
+            waypoints.Add(CellToWorld(SpawnCell) + Vector3.left * 0.25f);
             for (int i = 0; i < PathCorners.Length; i++)
             {
                 waypoints.Add(CellToWorld(PathCorners[i]));
@@ -74,33 +76,83 @@ namespace TowerDefense
             var root = new GameObject("Map").transform;
             root.SetParent(parent, false);
 
-            // Тёмная рамка вокруг поля
-            var frame = SpriteFactory.Create("Frame", root, Shape.RoundedSquare, new Color(0.08f, 0.09f, 0.12f), 1f, SortingOrder.Background);
-            frame.transform.localPosition = new Vector3((Width - 1) / 2f, (Height - 1) / 2f, 0f);
-            frame.transform.localScale = new Vector3(Width + 0.5f, Height + 0.5f, 1f);
+            // Земля выступает за игровое поле, поэтому портал находится в мире, а не в чёрной пустоте.
+            var frame = SpriteFactory.Create("Forest Ground", root, Shape.RoundedSquare, new Color(0.10f, 0.20f, 0.13f), 1f, SortingOrder.Background);
+            frame.transform.localPosition = new Vector3((Width - 2) / 2f, (Height - 1) / 2f, 0f);
+            frame.transform.localScale = new Vector3(Width + 3.2f, Height + 1.2f, 1f);
 
             var random = new System.Random(7); // фиксированное зерно — декорации всегда на одних местах
+            var meadow = SpriteFactory.Create("Continuous Meadow", root, Shape.RoundedSquare, GrassDark, 1f, SortingOrder.Ground);
+            meadow.transform.localPosition = new Vector3((Width - 1) / 2f, (Height - 1) / 2f, 0f);
+            meadow.transform.localScale = new Vector3(Width, Height, 1f);
+
+            DrawRoadSegment(root, SpawnCell, PathCorners[0]);
+            for (int i = 1; i < PathCorners.Length; i++) DrawRoadSegment(root, PathCorners[i - 1], PathCorners[i]);
+
             for (int x = 0; x < Width; x++)
             {
                 for (int y = 0; y < Height; y++)
                 {
                     var cell = new Vector2Int(x, y);
-                    Color color = isPath[x, y] ? Road : ((x + y) % 2 == 0 ? GrassLight : GrassDark);
-                    SpriteFactory.Create($"Tile {x},{y}", root, Shape.Square, color, 1f, SortingOrder.Ground)
-                        .transform.localPosition = CellToWorld(cell);
-
+                    if (isPath[x, y])
+                    {
+                        if (random.NextDouble() < 0.25) AddRoadStone(root, cell, random);
+                    }
                     if (!isPath[x, y] && random.NextDouble() < 0.15) AddDecoration(root, cell, random);
                 }
             }
 
-            // Кусок дороги за краем карты и портал, из которого выходят враги
-            SpriteFactory.Create("Road Outside", root, Shape.Square, Road, 1f, SortingOrder.Ground)
+            // Каменная площадка и продолжение дороги у входа в мир.
+            for (int x = -2; x <= -1; x++)
+            {
+                var ground = SpriteFactory.Create("Portal ground", root, Shape.Hexagon, new Color(0.22f, 0.29f, 0.23f), 1.25f, SortingOrder.Ground);
+                ground.transform.localPosition = new Vector3(x, SpawnCell.y, 0f);
+            }
+            var outsideEdge = SpriteFactory.Create("Road Outside Edge", root, Shape.RoundedSquare, RoadEdge, 1.08f, SortingOrder.Ground);
+            outsideEdge.transform.localPosition = CellToWorld(SpawnCell);
+            SpriteFactory.Create("Road Outside", root, Shape.RoundedSquare, Road, 0.94f, SortingOrder.Ground + 1)
                 .transform.localPosition = CellToWorld(SpawnCell);
 
-            var portal = SpriteFactory.Create("Portal", root, Shape.Diamond, new Color(0.55f, 0.25f, 0.85f), 0.9f, SortingOrder.Decoration);
-            portal.transform.localPosition = CellToWorld(SpawnCell);
+            var portalBase = SpriteFactory.Create("Portal Stone Base", root, Shape.Hexagon, new Color(0.18f, 0.16f, 0.22f), 1.28f, SortingOrder.Decoration);
+            portalBase.transform.localPosition = CellToWorld(SpawnCell) + Vector3.left * 0.25f;
+            SpriteFactory.Create("Portal Rune", portalBase.transform, Shape.Ring, new Color(0.72f, 0.43f, 1f, 0.7f), 0.8f, SortingOrder.Decoration + 1);
+            var portal = SpriteFactory.Create("Portal", root, Shape.Diamond, new Color(0.66f, 0.28f, 1f), 0.9f, SortingOrder.Decoration + 2);
+            portal.transform.localPosition = CellToWorld(SpawnCell) + Vector3.left * 0.25f;
             portal.gameObject.AddComponent<Spinner>().DegreesPerSecond = 60f;
-            SpriteFactory.Create("Portal Core", portal.transform, Shape.Circle, new Color(0.15f, 0.05f, 0.25f), 0.5f, SortingOrder.Decoration + 1);
+            SpriteFactory.Create("Portal Core", portal.transform, Shape.Circle, new Color(0.12f, 0.03f, 0.22f), 0.5f, SortingOrder.Decoration + 3);
+            for (int i = 0; i < 5; i++)
+            {
+                var crystal = SpriteFactory.Create("Portal Crystal", root, Shape.Diamond, new Color(0.58f, 0.25f, 0.95f), 0.22f, SortingOrder.Decoration + 1);
+                float angle = i * Mathf.PI * 2f / 5f;
+                crystal.transform.localPosition = portalBase.transform.localPosition + new Vector3(Mathf.Cos(angle) * 0.62f, Mathf.Sin(angle) * 0.5f, 0f);
+            }
+        }
+
+        private static void DrawRoadSegment(Transform parent, Vector2Int from, Vector2Int to)
+        {
+            Vector3 a = CellToWorld(from);
+            Vector3 b = CellToWorld(to);
+            Vector3 center = (a + b) * 0.5f;
+            bool horizontal = from.y == to.y;
+            float length = Vector2Int.Distance(from, to) + 1.05f;
+
+            var shadow = SpriteFactory.Create("Road shadow", parent, Shape.RoundedSquare, new Color(0.08f, 0.11f, 0.08f, 0.42f), 1f, SortingOrder.Ground);
+            shadow.transform.localPosition = center + new Vector3(0.07f, -0.10f, 0f);
+            shadow.transform.localScale = horizontal ? new Vector3(length, 1.34f, 1f) : new Vector3(1.34f, length, 1f);
+
+            var edge = SpriteFactory.Create("Road bank", parent, Shape.RoundedSquare, RoadEdge, 1f, SortingOrder.Ground + 1);
+            edge.transform.localPosition = center;
+            edge.transform.localScale = horizontal ? new Vector3(length, 1.22f, 1f) : new Vector3(1.22f, length, 1f);
+
+            var road = SpriteFactory.Create("Road", parent, Shape.RoundedSquare, Road, 1f, SortingOrder.Ground + 2);
+            road.transform.localPosition = center + Vector3.up * 0.025f;
+            road.transform.localScale = horizontal ? new Vector3(length, 0.94f, 1f) : new Vector3(0.94f, length, 1f);
+        }
+
+        private static void AddRoadStone(Transform parent, Vector2Int cell, System.Random random)
+        {
+            var stone = SpriteFactory.Create("Road pebble", parent, Shape.Circle, new Color(0.42f, 0.33f, 0.21f, 0.55f), 0.08f, SortingOrder.Ground + 2);
+            stone.transform.localPosition = CellToWorld(cell) + new Vector3((float)random.NextDouble() * 0.5f - 0.25f, (float)random.NextDouble() * 0.5f - 0.25f, 0f);
         }
 
         private static void AddDecoration(Transform parent, Vector2Int cell, System.Random random)

@@ -30,6 +30,9 @@ namespace TowerDefense
         private GUIStyle cardStyle;
         private GUIStyle smallStyle;
         private GUIStyle badgeStyle;
+        private GUIStyle menuPanelStyle;
+        private GUIStyle menuButtonStyle;
+        private Texture2D menuBackground;
         private float noticeUntil;
         private string noticeText;
         private Color noticeColor;
@@ -37,6 +40,7 @@ namespace TowerDefense
         private void Awake()
         {
             game = GetComponent<GameManager>();
+            menuBackground = Resources.Load<Texture2D>("UI/menu-background");
         }
 
         private void OnGUI()
@@ -238,13 +242,13 @@ namespace TowerDefense
 
             GUI.enabled = interactive && game.PlayerBase.Health < game.PlayerBase.MaxHealth && game.Economy.CanAfford(GameManager.RepairCost);
             if (GUI.Button(new Rect(x + 15f, y + 52f, AbilityPanelWidth - 30f, 82f),
-                $"<b>🔧 РЕМОНТ</b>  [R]\n<size=17>+{GameManager.RepairAmount:0} HP · <color={GoldColor}>{GameManager.RepairCost} зол.</color></size>", buttonStyle)) TryRepair();
+                $"<b>РЕМОНТ</b>  [R]\n<size=17>+{GameManager.RepairAmount:0} HP · <color={GoldColor}>{GameManager.RepairCost} зол.</color></size>", buttonStyle)) TryRepair();
 
             bool ready = game.OverdriveCooldownTime <= 0f;
             GUI.enabled = interactive && ready && game.Economy.CanAfford(GameManager.OverdriveCost);
             string status = game.IsOverdriveActive ? $"ЕЩЁ {game.OverdriveTime:0.0} С" : ready ? $"{GameManager.OverdriveCost} зол." : $"ОТКАТ {game.OverdriveCooldownTime:0.0} С";
             if (GUI.Button(new Rect(x + 15f, y + 145f, AbilityPanelWidth - 30f, 92f),
-                $"<b>⚡ ФОРСАЖ</b>  [Q]\n<size=17>Скорость атак +75%\n<color={GoldColor}>{status}</color></size>", buttonStyle)) TryOverdrive();
+                $"<b>ФОРСАЖ</b>  [Q]\n<size=17>Скорость атак +75%\n<color={GoldColor}>{status}</color></size>", buttonStyle)) TryOverdrive();
             GUI.enabled = true;
             float cooldownProgress = game.IsOverdriveActive ? game.OverdriveTime / GameManager.OverdriveDuration :
                 (ready ? 1f : 1f - game.OverdriveCooldownTime / GameManager.OverdriveCooldown);
@@ -368,11 +372,13 @@ namespace TowerDefense
 
         private void DrawMainMenu()
         {
-            DrawDimOverlay(0.55f);
-            GUILayout.BeginArea(CenteredRect(980f, 700f), panelStyle);
+            DrawMenuBackground();
+            DrawDimOverlay(0.22f);
+            GUILayout.BeginArea(CenteredRect(900f, 760f), menuPanelStyle);
             GUILayout.Space(20f);
-            GUILayout.Label("TOWER DEFENSE", titleStyle);
-            GUILayout.Label("Защитите замок от 10 волн врагов", centeredLabelStyle);
+            GUILayout.Label("REALM GUARD", titleStyle);
+            GUILayout.Label("ПОСЛЕДНИЙ РУБЕЖ КОРОЛЕВСТВА", badgeStyle);
+            GUILayout.Label("Защитите крепость от десяти волн тьмы", centeredLabelStyle);
             GUILayout.Space(20f);
             GUILayout.Label(
                 "• Стройте башни на траве за золото.\n" +
@@ -387,11 +393,30 @@ namespace TowerDefense
             GUILayout.Space(15f);
             GUILayout.Label($"Рекорд: пройдено волн — {game.BestWave} из 10", centeredLabelStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Играть [Enter]", buttonStyle, GUILayout.Height(70f))) game.StartGame();
+            if (GUILayout.Button("НАЧАТЬ ЗАЩИТУ   [ENTER]", menuButtonStyle, GUILayout.Height(76f))) game.StartGame();
             GUILayout.Space(10f);
-            if (GUILayout.Button("Выход", buttonStyle, GUILayout.Height(60f))) QuitGame();
+            if (GUILayout.Button("ВЫХОД", menuButtonStyle, GUILayout.Height(58f))) QuitGame();
             GUILayout.Space(10f);
             GUILayout.EndArea();
+        }
+
+        private void DrawMenuBackground()
+        {
+            if (menuBackground == null) return;
+            float sourceAspect = (float)menuBackground.width / menuBackground.height;
+            float targetAspect = screenWidth / ReferenceHeight;
+            Rect rect;
+            if (sourceAspect > targetAspect)
+            {
+                float width = ReferenceHeight * sourceAspect;
+                rect = new Rect((screenWidth - width) * 0.5f, 0f, width, ReferenceHeight);
+            }
+            else
+            {
+                float height = screenWidth / sourceAspect;
+                rect = new Rect(0f, (ReferenceHeight - height) * 0.5f, screenWidth, height);
+            }
+            GUI.DrawTexture(rect, menuBackground, ScaleMode.StretchToFill);
         }
 
         private void DrawPauseMenu()
@@ -459,8 +484,8 @@ namespace TowerDefense
         {
             if (stylesReady) return;
 
-            panelStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(30, 30, 20, 20) };
-            panelStyle.normal.background = MakeTexture(new Color(0.1f, 0.11f, 0.14f, 0.94f));
+            panelStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(30, 30, 20, 20), border = new RectOffset(3, 3, 3, 3) };
+            panelStyle.normal.background = MakeFramedTexture(new Color(0.055f, 0.075f, 0.085f, 0.96f), new Color(0.31f, 0.40f, 0.38f, 1f));
 
             labelStyle = new GUIStyle(GUI.skin.label)
             {
@@ -473,17 +498,20 @@ namespace TowerDefense
 
             centeredLabelStyle = new GUIStyle(labelStyle) { alignment = TextAnchor.MiddleCenter };
 
-            titleStyle = new GUIStyle(centeredLabelStyle) { fontSize = 64, fontStyle = FontStyle.Bold };
+            titleStyle = new GUIStyle(centeredLabelStyle) { fontSize = 68, fontStyle = FontStyle.Bold };
+            titleStyle.normal.textColor = new Color(1f, 0.82f, 0.35f);
 
             buttonStyle = new GUIStyle(GUI.skin.button)
             {
                 fontSize = 24,
                 richText = true,
-                alignment = TextAnchor.MiddleCenter
+                alignment = TextAnchor.MiddleCenter,
+                border = new RectOffset(3, 3, 3, 3),
+                padding = new RectOffset(12, 12, 8, 8)
             };
-            buttonStyle.normal.background = MakeTexture(new Color(0.24f, 0.27f, 0.34f));
-            buttonStyle.hover.background = MakeTexture(new Color(0.32f, 0.36f, 0.46f));
-            buttonStyle.active.background = MakeTexture(new Color(0.18f, 0.2f, 0.26f));
+            buttonStyle.normal.background = MakeFramedTexture(new Color(0.14f, 0.19f, 0.22f), new Color(0.27f, 0.37f, 0.39f));
+            buttonStyle.hover.background = MakeFramedTexture(new Color(0.20f, 0.29f, 0.31f), new Color(0.83f, 0.65f, 0.26f));
+            buttonStyle.active.background = MakeFramedTexture(new Color(0.10f, 0.15f, 0.17f), new Color(1f, 0.77f, 0.26f));
             buttonStyle.normal.textColor = Color.white;
             buttonStyle.hover.textColor = Color.white;
             buttonStyle.active.textColor = Color.white;
@@ -496,6 +524,12 @@ namespace TowerDefense
             badgeStyle = new GUIStyle(centeredLabelStyle) { fontSize = 17, fontStyle = FontStyle.Bold };
             badgeStyle.normal.textColor = new Color(.58f, .78f, 1f);
 
+            menuPanelStyle = new GUIStyle(panelStyle) { padding = new RectOffset(42, 42, 28, 28) };
+            menuPanelStyle.normal.background = MakeFramedTexture(new Color(0.035f, 0.055f, 0.055f, 0.92f), new Color(0.78f, 0.59f, 0.22f, 1f));
+            menuButtonStyle = new GUIStyle(buttonStyle) { fontSize = 27, fontStyle = FontStyle.Bold };
+            menuButtonStyle.normal.background = MakeFramedTexture(new Color(0.20f, 0.28f, 0.25f), new Color(0.72f, 0.53f, 0.20f));
+            menuButtonStyle.hover.background = MakeFramedTexture(new Color(0.29f, 0.40f, 0.32f), new Color(1f, 0.80f, 0.30f));
+
             stylesReady = true;
         }
 
@@ -503,6 +537,24 @@ namespace TowerDefense
         {
             var texture = new Texture2D(1, 1);
             texture.SetPixel(0, 0, color);
+            texture.Apply();
+            return texture;
+        }
+
+        private static Texture2D MakeFramedTexture(Color fill, Color border)
+        {
+            const int size = 16;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int edge = Mathf.Min(Mathf.Min(x, size - 1 - x), Mathf.Min(y, size - 1 - y));
+                Color color = edge < 2 ? border : fill;
+                if (edge == 2) color = Color.Lerp(border, fill, 0.55f);
+                texture.SetPixel(x, y, color);
+            }
             texture.Apply();
             return texture;
         }
