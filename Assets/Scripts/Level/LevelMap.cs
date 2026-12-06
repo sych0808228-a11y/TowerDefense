@@ -127,7 +127,10 @@ namespace TowerDefense
                 meadow.transform.localScale = new Vector3(Width, Height, 1f);
             }
 
-            DrawRoadSegment(root, SpawnCell, pathCorners[0]);
+            // Дорога начинается за левой границей камеры: между краем экрана,
+            // порталом и первым тайлом не остаётся пустой полосы или круглого торца.
+            var offscreenEntrance = new Vector2Int(-4, pathCorners[0].y);
+            DrawRoadSegment(root, offscreenEntrance, pathCorners[0]);
             for (int i = 1; i < pathCorners.Length; i++) DrawRoadSegment(root, pathCorners[i - 1], pathCorners[i]);
 
             for (int x = 0; x < Width; x++)
