@@ -10,15 +10,21 @@ namespace TowerDefense
     {
         public const int StartGold = 150;
         public const float BaseHealth = 20f;
+        public const int RepairCost = 35;
+        public const float RepairAmount = 5f;
+        public const int OverdriveCost = 45;
+        public const float OverdriveDuration = 10f;
+        public const float OverdriveCooldown = 25f;
         private const string BestWaveKey = "BestWave";
 
         // Сколько места (в клетках) камера оставляет над и под картой — там рисуется интерфейс.
         private const float TopMargin = 0.9f;
         private const float BottomMargin = 2.0f;
+        private const float RightSidebarMargin = 3.4f;
 
         private static readonly Rect ViewArea = Rect.MinMaxRect(
             -1.6f, -0.5f - BottomMargin,
-            LevelMap.Width - 0.4f, LevelMap.Height - 0.5f + TopMargin);
+            LevelMap.Width - 0.4f + RightSidebarMargin, LevelMap.Height - 0.5f + TopMargin);
 
         /// <summary>Единственный экземпляр (паттерн Singleton) — к нему обращаются эффекты и снаряды.</summary>
         public static GameManager Instance { get; private set; }
@@ -32,6 +38,9 @@ namespace TowerDefense
         public Transform LevelRoot { get; private set; }
         public Camera Camera { get; private set; }
         public int EnemiesKilled { get; private set; }
+        public float OverdriveTime { get; private set; }
+        public float OverdriveCooldownTime { get; private set; }
+        public bool IsOverdriveActive => OverdriveTime > 0f;
         public float GameSpeed { get; private set; } = 1f;
         public int BestWave => PlayerPrefs.GetInt(BestWaveKey, 0);
 
@@ -59,6 +68,14 @@ namespace TowerDefense
             gameObject.AddComponent<GameUI>();
             CreateLevel();
             SetState(GameState.MainMenu);
+        }
+
+        private void Update()
+        {
+            if (State != GameState.Playing) return;
+            if (OverdriveTime > 0f) OverdriveTime = Mathf.Max(0f, OverdriveTime - Time.deltaTime);
+            if (OverdriveCooldownTime > 0f) OverdriveCooldownTime = Mathf.Max(0f, OverdriveCooldownTime - Time.deltaTime);
+            Tower.FireRateMultiplier = IsOverdriveActive ? 1.75f : 1f;
         }
 
         private void LateUpdate() => FitCamera();
@@ -89,6 +106,22 @@ namespace TowerDefense
             if (State == GameState.Playing) Time.timeScale = GameSpeed;
         }
 
+        public bool TryRepairBase()
+        {
+            if (State != GameState.Playing || PlayerBase.Health >= PlayerBase.MaxHealth || !Economy.TrySpend(RepairCost)) return false;
+            PlayerBase.Repair(RepairAmount);
+            return true;
+        }
+
+        public bool TryActivateOverdrive()
+        {
+            if (State != GameState.Playing || OverdriveCooldownTime > 0f || !Economy.TrySpend(OverdriveCost)) return false;
+            OverdriveTime = OverdriveDuration;
+            OverdriveCooldownTime = OverdriveCooldown;
+            Tower.FireRateMultiplier = 1.75f;
+            return true;
+        }
+
         private void SetState(GameState state)
         {
             State = state;
@@ -112,6 +145,9 @@ namespace TowerDefense
             if (LevelRoot != null) Destroy(LevelRoot.gameObject);
             LevelRoot = new GameObject("Level").transform;
             EnemiesKilled = 0;
+            OverdriveTime = 0f;
+            OverdriveCooldownTime = 0f;
+            Tower.FireRateMultiplier = 1f;
 
             Map = new LevelMap();
             Map.BuildVisuals(LevelRoot);

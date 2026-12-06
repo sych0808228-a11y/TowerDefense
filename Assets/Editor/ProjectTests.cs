@@ -40,6 +40,8 @@ namespace TowerDefense
             TestEarlyWaveBonus();
             TestFrozenShatter();
             TestProceduralSprites();
+            TestBaseRepair();
+            TestOverdriveMath();
         }
 
         private static void TestEconomy()
@@ -98,6 +100,28 @@ namespace TowerDefense
                 Expect(sprite != null && sprite.texture != null, $"Не создан спрайт {shape}");
             }
             Pass(nameof(TestProceduralSprites));
+        }
+
+        private static void TestBaseRepair()
+        {
+            var go = new GameObject("Repair Test");
+            var playerBase = go.AddComponent<PlayerBase>();
+            playerBase.Init(20f);
+            playerBase.TakeDamage(8f);
+            Expect(Mathf.Approximately(playerBase.Repair(5f), 5f) && Mathf.Approximately(playerBase.Health, 17f),
+                "Ремонт должен восстановить пять единиц здоровья");
+            Expect(Mathf.Approximately(playerBase.Repair(20f), 3f) && Mathf.Approximately(playerBase.Health, 20f),
+                "Ремонт не должен превышать максимум здоровья");
+            UnityEngine.Object.DestroyImmediate(go);
+            Pass(nameof(TestBaseRepair));
+        }
+
+        private static void TestOverdriveMath()
+        {
+            Tower.FireRateMultiplier = 1.75f;
+            Expect(Mathf.Approximately(Tower.FireRateMultiplier, 1.75f), "Боевой режим должен ускорять башни");
+            Tower.FireRateMultiplier = 1f;
+            Pass(nameof(TestOverdriveMath));
         }
 
         private static void Expect(bool condition, string message)

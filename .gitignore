@@ -34,5 +34,5 @@ crashlytics-buildid.txt
 .DS_Store
 Thumbs.db
 unity-*.log
-runtime-test.log
+runtime-*.log
 TestResults/

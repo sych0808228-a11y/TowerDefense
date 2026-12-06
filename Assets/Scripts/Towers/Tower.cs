@@ -10,6 +10,7 @@ namespace TowerDefense
     public abstract class Tower : MonoBehaviour
     {
         public const int MaxLevel = 3;
+        public static float FireRateMultiplier { get; set; } = 1f;
 
         private static readonly Color PlatformColor = new Color(0.35f, 0.33f, 0.32f);
         private static readonly Color PipColor = new Color(1f, 0.85f, 0.2f);
@@ -22,7 +23,7 @@ namespace TowerDefense
         // Характеристики растут с уровнем
         public float Damage => Info.Damage * (1f + 0.5f * (Level - 1));
         public float Range => Info.Range + 0.35f * (Level - 1);
-        public float FireInterval => Info.FireInterval * (1f - 0.1f * (Level - 1));
+        public float FireInterval => Info.FireInterval * (1f - 0.1f * (Level - 1)) / Mathf.Max(0.1f, FireRateMultiplier);
 
         public bool CanUpgrade => Level < MaxLevel;
         public int UpgradeCost => Mathf.RoundToInt(Info.Cost * 0.8f * Level);

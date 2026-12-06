@@ -11,8 +11,9 @@ namespace TowerDefense
     {
         // Интерфейс рисуется в «виртуальных» пикселях экрана высотой 1080 и масштабируется под реальное окно.
         private const float ReferenceHeight = 1080f;
-        private const float TopBarHeight = 64f;
-        private const float BottomPanelHeight = 150f;
+        private const float TopBarHeight = 82f;
+        private const float BottomPanelHeight = 176f;
+        private const float AbilityPanelWidth = 250f;
 
         private const string GoldColor = "#FFD54A";
 
@@ -26,6 +27,12 @@ namespace TowerDefense
         private GUIStyle centeredLabelStyle;
         private GUIStyle titleStyle;
         private GUIStyle buttonStyle;
+        private GUIStyle cardStyle;
+        private GUIStyle smallStyle;
+        private GUIStyle badgeStyle;
+        private float noticeUntil;
+        private string noticeText;
+        private Color noticeColor;
 
         private void Awake()
         {
@@ -51,6 +58,7 @@ namespace TowerDefense
                     break;
                 case GameState.Playing:
                     DrawHud(true);
+                    DrawNotice();
                     HandleWorldInput(mouseScreen);
                     break;
                 case GameState.Paused:
@@ -125,6 +133,8 @@ namespace TowerDefense
                     else if (key == KeyCode.F) game.ToggleSpeed();
                     else if (key == KeyCode.U) game.Builder.UpgradeSelected();
                     else if (key == KeyCode.Delete) game.Builder.SellSelected();
+                    else if (key == KeyCode.R) TryRepair();
+                    else if (key == KeyCode.Q) TryOverdrive();
                     break;
 
                 case GameState.Paused:
@@ -140,6 +150,7 @@ namespace TowerDefense
         {
             DrawTopBar(interactive);
             DrawBottomPanel(interactive);
+            DrawAbilityPanel(interactive);
             GUI.enabled = true;
         }
 
@@ -148,24 +159,26 @@ namespace TowerDefense
             GUI.Box(new Rect(0f, 0f, screenWidth, TopBarHeight), GUIContent.none, panelStyle);
 
             WaveSpawner waves = game.Waves;
-            string stats =
-                $"<color={GoldColor}>Золото: {game.Economy.Gold}</color>      " +
-                $"<color=#FF8A80>Замок: {Mathf.CeilToInt(game.PlayerBase.Health)}/{GameManager.BaseHealth}</color>      " +
-                $"Волна: {waves.CurrentWave}/{waves.TotalWaves}      Врагов: {waves.ActiveEnemies.Count}";
-            GUI.Label(new Rect(20f, 0f, screenWidth - 700f, TopBarHeight), stats, labelStyle);
+            DrawStatCard(new Rect(16f, 10f, 205f, 60f), "ЗОЛОТО", game.Economy.Gold.ToString(), new Color(1f, .78f, .2f));
+            DrawStatCard(new Rect(231f, 10f, 220f, 60f), "КРЕПОСТЬ", $"{Mathf.CeilToInt(game.PlayerBase.Health)} / {GameManager.BaseHealth:0}", new Color(1f, .34f, .31f));
+            DrawStatCard(new Rect(461f, 10f, 190f, 60f), "ВОЛНА", $"{waves.CurrentWave} / {waves.TotalWaves}", new Color(.45f, .75f, 1f));
+            DrawStatCard(new Rect(661f, 10f, 175f, 60f), "ВРАГИ", waves.ActiveEnemies.Count.ToString(), new Color(.75f, .5f, 1f));
+
+            float waveProgress = waves.TotalWaves > 0 ? (float)waves.WavesCleared / waves.TotalWaves : 0f;
+            DrawProgressBar(new Rect(16f, 74f, 820f, 5f), waveProgress, new Color(.36f, .76f, 1f));
 
             GUI.enabled = interactive;
             float x = screenWidth - 20f;
 
-            x -= 160f;
-            if (GUI.Button(new Rect(x, 10f, 160f, 44f), "Пауза [P]", buttonStyle)) game.TogglePause();
+            x -= 150f;
+            if (GUI.Button(new Rect(x, 15f, 150f, 52f), "Ⅱ  ПАУЗА\n<size=16>[P]</size>", buttonStyle)) game.TogglePause();
 
             x -= 190f;
             string speedText = game.GameSpeed > 1f ? "Скорость x2 [F]" : "Скорость x1 [F]";
-            if (GUI.Button(new Rect(x, 10f, 180f, 44f), speedText, buttonStyle)) game.ToggleSpeed();
+            if (GUI.Button(new Rect(x, 15f, 180f, 52f), speedText, buttonStyle)) game.ToggleSpeed();
 
             x -= 330f;
-            var waveRect = new Rect(x, 10f, 320f, 44f);
+            var waveRect = new Rect(x, 15f, 320f, 52f);
             if (waves.CanCallNextWave)
             {
                 int earlyBonus = WaveSpawner.CalculateEarlyCallBonus(waves.Countdown);
@@ -190,15 +203,15 @@ namespace TowerDefense
             for (int i = 0; i < TowerCatalog.All.Count; i++)
             {
                 TowerInfo info = TowerCatalog.All[i];
-                var rect = new Rect(x, top + 15f, 190f, 120f);
+                var rect = new Rect(x, top + 18f, 190f, 140f);
 
                 GUI.enabled = interactive && game.Economy.CanAfford(info.Cost);
                 GUI.backgroundColor = builder.SelectedBuildType == info.Type ? new Color(0.5f, 1f, 0.5f) : Color.white;
-                string text = $"{info.Name}\n<color={GoldColor}>{info.Cost} зол.</color>\n[{i + 1}]";
+                string text = $"<b>{info.Name}</b>\n<size=18>{ShortRole(info.Type)}</size>\n<color={GoldColor}>{info.Cost} зол.</color>  <size=17>[{i + 1}]</size>";
                 if (GUI.Button(rect, text, buttonStyle)) builder.SelectBuildType(info.Type);
                 GUI.backgroundColor = Color.white;
 
-                DrawColorSwatch(new Rect(rect.x + 12f, rect.y + 12f, 18f, 18f), info.Color);
+                DrawColorSwatch(new Rect(rect.x + 12f, rect.y + 12f, 9f, rect.height - 24f), info.Color);
                 x += 200f;
             }
 
@@ -214,6 +227,96 @@ namespace TowerDefense
                     "Клик по построенной башне — улучшить [U] или продать [Del].\n" +
                     "ПКМ / Esc — отмена.", labelStyle);
             GUI.enabled = true;
+        }
+
+        private void DrawAbilityPanel(bool interactive)
+        {
+            float y = TopBarHeight + 18f;
+            float x = screenWidth - AbilityPanelWidth - 14f;
+            GUI.Box(new Rect(x, y, AbilityPanelWidth, 270f), GUIContent.none, cardStyle);
+            GUI.Label(new Rect(x + 15f, y + 12f, AbilityPanelWidth - 30f, 30f), "СПОСОБНОСТИ", badgeStyle);
+
+            GUI.enabled = interactive && game.PlayerBase.Health < game.PlayerBase.MaxHealth && game.Economy.CanAfford(GameManager.RepairCost);
+            if (GUI.Button(new Rect(x + 15f, y + 52f, AbilityPanelWidth - 30f, 82f),
+                $"<b>🔧 РЕМОНТ</b>  [R]\n<size=17>+{GameManager.RepairAmount:0} HP · <color={GoldColor}>{GameManager.RepairCost} зол.</color></size>", buttonStyle)) TryRepair();
+
+            bool ready = game.OverdriveCooldownTime <= 0f;
+            GUI.enabled = interactive && ready && game.Economy.CanAfford(GameManager.OverdriveCost);
+            string status = game.IsOverdriveActive ? $"ЕЩЁ {game.OverdriveTime:0.0} С" : ready ? $"{GameManager.OverdriveCost} зол." : $"ОТКАТ {game.OverdriveCooldownTime:0.0} С";
+            if (GUI.Button(new Rect(x + 15f, y + 145f, AbilityPanelWidth - 30f, 92f),
+                $"<b>⚡ ФОРСАЖ</b>  [Q]\n<size=17>Скорость атак +75%\n<color={GoldColor}>{status}</color></size>", buttonStyle)) TryOverdrive();
+            GUI.enabled = true;
+            float cooldownProgress = game.IsOverdriveActive ? game.OverdriveTime / GameManager.OverdriveDuration :
+                (ready ? 1f : 1f - game.OverdriveCooldownTime / GameManager.OverdriveCooldown);
+            DrawProgressBar(new Rect(x + 15f, y + 246f, AbilityPanelWidth - 30f, 8f), cooldownProgress,
+                game.IsOverdriveActive ? new Color(1f, .75f, .15f) : new Color(.25f, .7f, 1f));
+        }
+
+        private void TryRepair()
+        {
+            if (game.TryRepairBase()) ShowNotice($"Крепость восстановлена: +{GameManager.RepairAmount:0} HP", new Color(.35f, 1f, .55f));
+            else ShowNotice("Ремонт сейчас недоступен", new Color(1f, .45f, .35f));
+        }
+
+        private void TryOverdrive()
+        {
+            if (game.TryActivateOverdrive()) ShowNotice("ФОРСАЖ: башни атакуют на 75% быстрее!", new Color(1f, .78f, .2f));
+            else ShowNotice("Форсаж ещё не готов или не хватает золота", new Color(1f, .45f, .35f));
+        }
+
+        private void ShowNotice(string text, Color color)
+        {
+            noticeText = text;
+            noticeColor = color;
+            noticeUntil = Time.unscaledTime + 2.5f;
+        }
+
+        private void DrawNotice()
+        {
+            if (Time.unscaledTime >= noticeUntil || string.IsNullOrEmpty(noticeText)) return;
+            float remaining = noticeUntil - Time.unscaledTime;
+            float alpha = Mathf.Clamp01(remaining * 2f);
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            var rect = new Rect((screenWidth - 620f) / 2f, 100f, 620f, 58f);
+            GUI.Box(rect, GUIContent.none, cardStyle);
+            Color oldContent = GUI.contentColor;
+            GUI.contentColor = noticeColor;
+            GUI.Label(rect, noticeText, centeredLabelStyle);
+            GUI.contentColor = oldContent;
+            GUI.color = old;
+        }
+
+        private void DrawStatCard(Rect rect, string caption, string value, Color accent)
+        {
+            GUI.Box(rect, GUIContent.none, cardStyle);
+            Color old = GUI.color;
+            GUI.color = accent;
+            GUI.DrawTexture(new Rect(rect.x, rect.y, 6f, rect.height), Texture2D.whiteTexture);
+            GUI.color = old;
+            GUI.Label(new Rect(rect.x + 17f, rect.y + 5f, rect.width - 22f, 20f), caption, smallStyle);
+            GUI.Label(new Rect(rect.x + 17f, rect.y + 23f, rect.width - 22f, 32f), value, labelStyle);
+        }
+
+        private static void DrawProgressBar(Rect rect, float value, Color color)
+        {
+            Color old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, .55f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(value), rect.height), Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        private static string ShortRole(TowerType type)
+        {
+            switch (type)
+            {
+                case TowerType.Arrow: return "быстрая · одиночная";
+                case TowerType.Cannon: return "взрыв · по площади";
+                case TowerType.Frost: return "контроль · замедление";
+                default: return "дальний бой · крит";
+            }
         }
 
         private void DrawBuildInfo(TowerInfo info, Rect area)
@@ -276,6 +379,7 @@ namespace TowerDefense
                 "• За каждого врага — золото, за пройденную волну — бонус.\n" +
                 "• Комбо: пушка раскалывает замороженных врагов и наносит +50% урона.\n" +
                 "• Вызовите волну раньше и получите золото за оставшиеся секунды.\n" +
+                "• Ремонтируйте крепость [R] и включайте форсаж башен [Q].\n" +
                 "• Переживите 10 волн — победа. Замок разрушен — поражение.\n\n" +
                 "<b>Управление:</b> ЛКМ — построить / выбрать башню, ПКМ или Esc — отмена,\n" +
                 "1–4 — башни, Space — волна раньше, U — улучшить, Del — продать,\n" +
@@ -383,6 +487,14 @@ namespace TowerDefense
             buttonStyle.normal.textColor = Color.white;
             buttonStyle.hover.textColor = Color.white;
             buttonStyle.active.textColor = Color.white;
+
+            cardStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 8, 8) };
+            cardStyle.normal.background = MakeTexture(new Color(.075f, .09f, .125f, .97f));
+
+            smallStyle = new GUIStyle(labelStyle) { fontSize = 14, fontStyle = FontStyle.Bold };
+            smallStyle.normal.textColor = new Color(.58f, .65f, .75f);
+            badgeStyle = new GUIStyle(centeredLabelStyle) { fontSize = 17, fontStyle = FontStyle.Bold };
+            badgeStyle.normal.textColor = new Color(.58f, .78f, 1f);
 
             stylesReady = true;
         }

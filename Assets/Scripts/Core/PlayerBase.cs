@@ -40,6 +40,14 @@ namespace TowerDefense
             if (!IsAlive) Destroyed?.Invoke();
         }
 
+        public float Repair(float amount)
+        {
+            if (!IsAlive || amount <= 0f) return 0f;
+            float before = Health;
+            Health = Mathf.Min(MaxHealth, Health + amount);
+            return Health - before;
+        }
+
         private void Update()
         {
             // При попадании замок трясётся и краснеет.

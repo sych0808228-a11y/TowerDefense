@@ -21,6 +21,7 @@ namespace TowerDefense
         private readonly Transform rangeRoot;
         private readonly SpriteRenderer rangeFill;
         private readonly SpriteRenderer rangeRing;
+        private readonly Transform selectionPulse;
 
         /// <summary>Какую башню игрок собирается построить (null — ничего не выбрано). TowerType? — «nullable» тип.</summary>
         public TowerType? SelectedBuildType { get; private set; }
@@ -42,8 +43,13 @@ namespace TowerDefense
             rangeFill = SpriteFactory.Create("Fill", rangeRoot, Shape.Circle, Color.white, 1f, SortingOrder.RangePreview);
             rangeRing = SpriteFactory.Create("Ring", rangeRoot, Shape.Ring, Color.white, 1f, SortingOrder.RangePreview);
 
+            selectionPulse = new GameObject("Selection Pulse").transform;
+            selectionPulse.SetParent(parent, false);
+            SpriteFactory.Create("Outer Glow", selectionPulse, Shape.Ring, new Color(1f, 0.86f, 0.25f, 0.9f), 1.15f, SortingOrder.RangePreview + 1);
+
             ghost.gameObject.SetActive(false);
             rangeRoot.gameObject.SetActive(false);
+            selectionPulse.gameObject.SetActive(false);
         }
 
         /// <summary>Выбрать башню в магазине. Повторный выбор той же башни отменяет его.</summary>
@@ -66,10 +72,15 @@ namespace TowerDefense
         {
             ghost.gameObject.SetActive(false);
             rangeRoot.gameObject.SetActive(false);
+            selectionPulse.gameObject.SetActive(false);
 
             if (SelectedTower != null)
             {
                 ShowRange(SelectedTower.transform.position, SelectedTower.Range, SelectedColor);
+                selectionPulse.gameObject.SetActive(true);
+                selectionPulse.position = SelectedTower.transform.position;
+                float pulse = 1f + Mathf.Sin(Time.unscaledTime * 5f) * 0.08f;
+                selectionPulse.localScale = Vector3.one * pulse;
                 return;
             }
 
