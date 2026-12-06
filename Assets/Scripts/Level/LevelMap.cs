@@ -42,26 +42,49 @@ namespace TowerDefense
             new Vector2Int(8, 2), new Vector2Int(13, 2), new Vector2Int(13, 6), new Vector2Int(17, 6)
         };
 
+        private static readonly Vector2Int[] ForestBuildSites =
+        {
+            new Vector2Int(1, 6), new Vector2Int(1, 3), new Vector2Int(2, 0), new Vector2Int(5, 5),
+            new Vector2Int(5, 2), new Vector2Int(6, 7), new Vector2Int(10, 6), new Vector2Int(10, 2),
+            new Vector2Int(13, 5), new Vector2Int(14, 0), new Vector2Int(16, 4), new Vector2Int(16, 8)
+        };
+        private static readonly Vector2Int[] AutumnBuildSites =
+        {
+            new Vector2Int(1, 5), new Vector2Int(1, 1), new Vector2Int(3, 5), new Vector2Int(5, 7),
+            new Vector2Int(6, 3), new Vector2Int(6, 0), new Vector2Int(9, 7), new Vector2Int(11, 3),
+            new Vector2Int(12, 7), new Vector2Int(13, 2), new Vector2Int(15, 5), new Vector2Int(16, 7)
+        };
+        private static readonly Vector2Int[] FrozenBuildSites =
+        {
+            new Vector2Int(1, 3), new Vector2Int(1, 7), new Vector2Int(4, 6), new Vector2Int(5, 9),
+            new Vector2Int(6, 3), new Vector2Int(7, 1), new Vector2Int(9, 5), new Vector2Int(10, 1),
+            new Vector2Int(11, 4), new Vector2Int(12, 7), new Vector2Int(14, 4), new Vector2Int(15, 8)
+        };
+
         private static readonly Color GrassLight = new Color(0.31f, 0.53f, 0.25f);
         private static readonly Color GrassDark = new Color(0.27f, 0.47f, 0.22f);
         private static readonly Color Road = new Color(0.67f, 0.51f, 0.30f);
 
         private readonly bool[,] isPath = new bool[Width, Height];
+        private readonly bool[,] isBuildSite = new bool[Width, Height];
         private readonly Tower[,] towers = new Tower[Width, Height];
         private readonly List<Vector3> waypoints = new List<Vector3>();
         private static Sprite roadTextureSprite;
         private readonly Vector2Int[] pathCorners;
+        private readonly Vector2Int[] buildSites;
         public MapTheme Theme { get; }
 
         /// <summary>Точки маршрута врагов в мировых координатах: от портала до замка.</summary>
         public IReadOnlyList<Vector3> Waypoints => waypoints;
         public Vector2Int BaseCell => pathCorners[pathCorners.Length - 1];
         public Vector2Int SpawnCell => new Vector2Int(-1, pathCorners[0].y);
+        public IReadOnlyList<Vector2Int> BuildSites => buildSites;
 
         public LevelMap(MapTheme theme = MapTheme.Forest)
         {
             Theme = theme;
             pathCorners = GetPath(theme);
+            buildSites = GetBuildSites(theme);
             // Первый waypoint совпадает с центром портала: враг не приезжает из-за границы карты,
             // а материализуется внутри портала и оттуда выходит на дорогу.
             waypoints.Add(CellToWorld(SpawnCell) + Vector3.left * 0.25f);
@@ -70,6 +93,7 @@ namespace TowerDefense
                 waypoints.Add(CellToWorld(pathCorners[i]));
                 if (i > 0) MarkPath(pathCorners[i - 1], pathCorners[i]);
             }
+            foreach (Vector2Int site in buildSites) isBuildSite[site.x, site.y] = true;
         }
 
         private static Vector2Int[] GetPath(MapTheme theme)
@@ -79,6 +103,16 @@ namespace TowerDefense
                 case MapTheme.AutumnRuins: return AutumnPath;
                 case MapTheme.FrozenValley: return FrozenPath;
                 default: return ForestPath;
+            }
+        }
+
+        private static Vector2Int[] GetBuildSites(MapTheme theme)
+        {
+            switch (theme)
+            {
+                case MapTheme.AutumnRuins: return AutumnBuildSites;
+                case MapTheme.FrozenValley: return FrozenBuildSites;
+                default: return ForestBuildSites;
             }
         }
 
@@ -101,7 +135,9 @@ namespace TowerDefense
             cell.x >= 0 && cell.x < Width && cell.y >= 0 && cell.y < Height;
 
         public bool CanBuild(Vector2Int cell) =>
-            IsInside(cell) && !isPath[cell.x, cell.y] && towers[cell.x, cell.y] == null;
+            IsInside(cell) && isBuildSite[cell.x, cell.y] && !isPath[cell.x, cell.y] && towers[cell.x, cell.y] == null;
+
+        public bool IsBuildSite(Vector2Int cell) => IsInside(cell) && isBuildSite[cell.x, cell.y];
 
         public Tower GetTower(Vector2Int cell) => IsInside(cell) ? towers[cell.x, cell.y] : null;
 
@@ -134,6 +170,7 @@ namespace TowerDefense
             // фон ландшафта, а не искусственная заплатка из дорожного тайла.
             DrawRoadSegment(root, SpawnCell, pathCorners[0]);
             for (int i = 1; i < pathCorners.Length; i++) DrawRoadSegment(root, pathCorners[i - 1], pathCorners[i]);
+            foreach (Vector2Int site in buildSites) DrawBuildSite(root, site);
 
             for (int x = 0; x < Width; x++)
             {
@@ -220,6 +257,24 @@ namespace TowerDefense
             if (Theme == MapTheme.FrozenValley) return new Color(0.72f, 0.84f, 0.94f);
             if (Theme == MapTheme.AutumnRuins) return new Color(0.96f, 0.78f, 0.58f);
             return new Color(0.90f, 0.86f, 0.74f);
+        }
+
+        private void DrawBuildSite(Transform parent, Vector2Int cell)
+        {
+            Color stone = Theme == MapTheme.FrozenValley ? new Color(0.48f, 0.62f, 0.70f, 0.88f) :
+                Theme == MapTheme.AutumnRuins ? new Color(0.38f, 0.27f, 0.18f, 0.88f) :
+                new Color(0.28f, 0.34f, 0.27f, 0.88f);
+            var pad = SpriteFactory.Create("Build Site", parent, Shape.Hexagon, stone, 0.82f, SortingOrder.Ground + 2);
+            pad.transform.localPosition = CellToWorld(cell);
+            SpriteFactory.Create("Build Site Center", pad.transform, Shape.Circle,
+                new Color(0.12f, 0.16f, 0.14f, 0.5f), 0.52f, SortingOrder.Ground + 3);
+
+            var horizontal = SpriteFactory.Create("Build Plus H", pad.transform, Shape.RoundedSquare,
+                new Color(0.82f, 0.78f, 0.58f, 0.8f), 1f, SortingOrder.Ground + 4);
+            horizontal.transform.localScale = new Vector3(0.32f, 0.07f, 1f);
+            var vertical = SpriteFactory.Create("Build Plus V", pad.transform, Shape.RoundedSquare,
+                new Color(0.82f, 0.78f, 0.58f, 0.8f), 1f, SortingOrder.Ground + 4);
+            vertical.transform.localScale = new Vector3(0.07f, 0.32f, 1f);
         }
 
         private static Sprite GetRoadTextureSprite()

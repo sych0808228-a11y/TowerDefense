@@ -35,11 +35,14 @@ namespace TowerDefense
         public float Countdown { get; private set; }
         public bool CanCallNextWave => Phase == WavePhase.Waiting;
         public IReadOnlyList<Enemy> ActiveEnemies => activeEnemies;
+        public string NextWaveSummary => CurrentWave < waves.Count ? waves[CurrentWave].GetSummary() : "последняя волна";
+        public int LastWaveLeaks { get; private set; }
 
         private readonly List<Enemy> activeEnemies = new List<Enemy>();
         private List<Wave> waves;
         private IReadOnlyList<Vector3> path;
         private Transform enemyParent;
+        private int leaksThisWave;
 
         public void Init(List<Wave> waves, IReadOnlyList<Vector3> path, Transform enemyParent)
         {
@@ -82,6 +85,7 @@ namespace TowerDefense
         private void StartNextWave()
         {
             CurrentWave++;
+            leaksThisWave = 0;
             Phase = WavePhase.Spawning;
             StartCoroutine(SpawnWave(waves[CurrentWave - 1]));
         }
@@ -106,6 +110,7 @@ namespace TowerDefense
 
         private void FinishWave()
         {
+            LastWaveLeaks = leaksThisWave;
             WavesCleared = CurrentWave;
             WaveCleared?.Invoke(CurrentWave);
 
@@ -138,6 +143,7 @@ namespace TowerDefense
         private void OnEnemyReachedBase(Enemy enemy)
         {
             activeEnemies.Remove(enemy);
+            leaksThisWave++;
             EnemyReachedBase?.Invoke(enemy);
         }
 

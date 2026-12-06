@@ -190,7 +190,7 @@ namespace TowerDefense
 
         private void OnWaveCleared(int waveNumber)
         {
-            Economy.Earn(WaveBonus(waveNumber));
+            Economy.Earn(WaveBonus(waveNumber, Waves.LastWaveLeaks == 0));
 
             if (waveNumber > BestWave)
             {
@@ -199,7 +199,8 @@ namespace TowerDefense
             }
         }
 
-        public static int WaveBonus(int waveNumber) => 15 + 5 * waveNumber;
+        public static int WaveBonus(int waveNumber, bool flawless = false) =>
+            15 + 5 * waveNumber + (flawless ? 10 : 0);
 
         // ---------- Камера ----------
 

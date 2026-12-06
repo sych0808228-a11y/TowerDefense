@@ -150,6 +150,7 @@ namespace TowerDefense
                     else if (key == KeyCode.P) game.TogglePause();
                     else if (key == KeyCode.F) game.ToggleSpeed();
                     else if (key == KeyCode.U) game.Builder.UpgradeSelected();
+                    else if (key == KeyCode.T) game.Builder.CycleSelectedTargetPriority();
                     else if (key == KeyCode.Delete) game.Builder.SellSelected();
                     else if (key == KeyCode.R) TryRepair();
                     else if (key == KeyCode.Q) TryOverdrive();
@@ -200,8 +201,10 @@ namespace TowerDefense
             if (waves.CanCallNextWave)
             {
                 int earlyBonus = WaveSpawner.CalculateEarlyCallBonus(waves.Countdown);
-                string text = $"Волна {waves.CurrentWave + 1} через {Mathf.CeilToInt(waves.Countdown)} с  (+{earlyBonus} зол.) [Space]";
-                if (GUI.Button(waveRect, text, buttonStyle)) waves.CallNextWave();
+                string text = $"<b>ВОЛНА {waves.CurrentWave + 1}</b>: {waves.NextWaveSummary}\n" +
+                    $"через {Mathf.CeilToInt(waves.Countdown)} с · +{earlyBonus} зол. [Space]";
+                var waveButtonStyle = new GUIStyle(buttonStyle) { fontSize = 17, wordWrap = true };
+                if (GUI.Button(waveRect, text, waveButtonStyle)) waves.CallNextWave();
             }
             else
             {
@@ -241,8 +244,8 @@ namespace TowerDefense
                 DrawBuildInfo(TowerCatalog.Get(builder.SelectedBuildType.Value), infoRect);
             else
                 GUI.Label(infoRect,
-                    "Выберите башню (клавиши 1–4) и кликните по траве.\n" +
-                    "Клик по построенной башне — улучшить [U] или продать [Del].\n" +
+                    "Выберите башню (клавиши 1–4) и кликните по площадке с плюсом.\n" +
+                    "Клик по башне — улучшить [U], сменить цель [T] или продать [Del].\n" +
                     "ПКМ / Esc — отмена.", labelStyle);
             GUI.enabled = true;
         }
@@ -342,7 +345,7 @@ namespace TowerDefense
             string text =
                 $"<b>{info.Name}</b> — {info.Description}\n" +
                 $"Урон: {info.Damage:0.#}   Радиус: {info.Range:0.#}   Выстрел раз в {info.FireInterval:0.##} с\n" +
-                "Кликните по свободной клетке травы, чтобы построить. ПКМ — отмена.";
+                "Кликните по свободной площадке с плюсом, чтобы построить. ПКМ — отмена.";
             GUI.Label(area, text, labelStyle);
         }
 
@@ -354,6 +357,11 @@ namespace TowerDefense
                 $"Урон: {tower.Damage:0.#}   Радиус: {tower.Range:0.#}   Выстрел раз в {tower.FireInterval:0.##} с\n" +
                 tower.ExtraInfo;
             GUI.Label(new Rect(area.x, area.y, area.width - 2f * buttonWidth - 40f, area.height), text, labelStyle);
+
+            var priorityRect = new Rect(area.x, area.y + 98f, 280f, 52f);
+            GUI.enabled = interactive;
+            if (GUI.Button(priorityRect, $"Цель: {tower.PriorityName}  [T]", buttonStyle))
+                game.Builder.CycleSelectedTargetPriority();
 
             float buttonX = area.xMax - 2f * buttonWidth - 20f;
             var upgradeRect = new Rect(buttonX, area.y + 15f, buttonWidth, 100f);
@@ -401,7 +409,7 @@ namespace TowerDefense
                 DrawInfoTile(new Rect(panel.x + 45f, panel.y + 155f, 325f, 150f), "СТРОИТЕЛЬСТВО",
                     "1–4 — выбрать башню\nЛКМ — построить или выбрать\nПКМ / Esc — отменить");
                 DrawInfoTile(new Rect(panel.x + 390f, panel.y + 155f, 325f, 150f), "БАШНЯ",
-                    "U — улучшить\nDelete — продать\nБелое кольцо — радиус атаки");
+                    "U — улучшить\nT — сменить приоритет цели\nDelete — продать");
                 DrawInfoTile(new Rect(panel.x + 45f, panel.y + 325f, 325f, 150f), "ВОЛНЫ",
                     "Space — начать раньше\nРанний вызов приносит золото\nПереживите все 10 волн");
                 DrawInfoTile(new Rect(panel.x + 390f, panel.y + 325f, 325f, 150f), "СПОСОБНОСТИ",

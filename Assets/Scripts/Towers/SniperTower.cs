@@ -10,10 +10,11 @@ namespace TowerDefense
     {
         private static readonly Color TracerColor = new Color(1f, 1f, 0.75f, 0.9f);
 
-        public override string ExtraInfo => "Цель: самый живучий враг в радиусе";
+        public override string ExtraInfo => $"Бронебойный выстрел · приоритет: {PriorityName}";
 
         protected override float BarrelLength => 0.7f;
         protected override float BarrelWidth => 0.08f;
+        protected override TargetPriority DefaultPriority => TargetPriority.Strongest;
 
         protected override Transform BuildHead()
         {
@@ -30,16 +31,6 @@ namespace TowerDefense
             muzzle.transform.localPosition = new Vector3(0.66f, 0f, 0f);
             muzzle.transform.localScale = new Vector3(0.24f, 0.12f, 1f);
             return head;
-        }
-
-        protected override Enemy FindTarget()
-        {
-            Enemy best = null;
-            foreach (Enemy enemy in Enemies.GetEnemiesInRadius(transform.position, Range))
-            {
-                if (best == null || enemy.Health > best.Health) best = enemy;
-            }
-            return best;
         }
 
         protected override void Attack(Enemy target)

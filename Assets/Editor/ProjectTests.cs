@@ -63,9 +63,12 @@ namespace TowerDefense
                 var map = new LevelMap(theme);
                 Expect(map.Waypoints.Count >= 2, $"Маршрут {theme} должен содержать точки");
                 Expect(!map.CanBuild(map.BaseCell), $"На дороге у замка карты {theme} строить нельзя");
+                Expect(map.BuildSites.Count >= 10, $"На карте {theme} должно быть достаточно площадок");
+                foreach (Vector2Int site in map.BuildSites)
+                    Expect(map.CanBuild(site), $"Площадка {site} карты {theme} не должна пересекать дорогу");
             }
             var forest = new LevelMap();
-            Expect(forest.CanBuild(new Vector2Int(0, 0)), "Свободная клетка травы должна быть доступна");
+            Expect(!forest.CanBuild(new Vector2Int(0, 0)), "Вне площадки строить нельзя");
             Expect(LevelMap.WorldToCell(LevelMap.CellToWorld(new Vector2Int(4, 5))) == new Vector2Int(4, 5),
                 "Преобразование координат клетки должно быть обратимым");
             Pass(nameof(TestLevelMap));
@@ -75,6 +78,8 @@ namespace TowerDefense
         {
             var waves = WaveConfig.CreateWaves();
             Expect(waves.Count == 10, "Для завершённой игры требуется ровно 10 волн");
+            Expect(waves[0].TotalEnemies == 8, "Первая волна должна содержать 8 врагов");
+            Expect(!string.IsNullOrEmpty(waves[2].GetSummary()), "Состав волны должен отображаться в разведке");
             Expect(waves[0].HealthMultiplier < waves[9].HealthMultiplier, "Сложность волн должна расти");
             Pass(nameof(TestWaveConfiguration));
         }

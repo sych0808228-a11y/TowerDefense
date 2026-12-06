@@ -145,6 +145,11 @@ namespace TowerDefense
             if (economy.TrySpend(SelectedTower.UpgradeCost)) SelectedTower.Upgrade();
         }
 
+        public void CycleSelectedTargetPriority()
+        {
+            if (SelectedTower != null) SelectedTower.CycleTargetPriority();
+        }
+
         public void SellSelected()
         {
             if (SelectedTower == null) return;

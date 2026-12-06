@@ -2,6 +2,13 @@ using UnityEngine;
 
 namespace TowerDefense
 {
+    public enum TargetPriority
+    {
+        First,
+        Last,
+        Strongest
+    }
+
     /// <summary>
     /// Абстрактная башня. Общий алгоритм («шаблонный метод») записан в Update:
     /// перезарядка → найти цель → повернуться → атаковать.
@@ -19,6 +26,7 @@ namespace TowerDefense
         public int Level { get; private set; } = 1;
         public Vector2Int Cell { get; private set; }
         public int TotalSpent { get; private set; }
+        public TargetPriority Priority { get; private set; }
 
         // Характеристики растут с уровнем
         public float Damage => Info.Damage * (1f + 0.5f * (Level - 1));
@@ -30,7 +38,9 @@ namespace TowerDefense
         public int SellPrice => TotalSpent / 2;
 
         /// <summary>Дополнительная строка для панели информации. Наследники описывают свою особенность.</summary>
-        public virtual string ExtraInfo => "Цель: враг, ближайший к замку";
+        public virtual string ExtraInfo => $"Приоритет: {PriorityName}";
+        public string PriorityName => Priority == TargetPriority.First ? "первый" :
+            Priority == TargetPriority.Last ? "последний" : "самый сильный";
 
         protected IEnemyRegistry Enemies { get; private set; }
 
@@ -39,6 +49,7 @@ namespace TowerDefense
 
         protected virtual float BarrelLength => 0.45f;
         protected virtual float BarrelWidth => 0.14f;
+        protected virtual TargetPriority DefaultPriority => TargetPriority.First;
 
         protected Vector3 MuzzlePosition =>
             Head != null ? Head.position + Head.right * BarrelLength : transform.position;
@@ -52,6 +63,7 @@ namespace TowerDefense
             Cell = cell;
             Enemies = enemies;
             TotalSpent = info.Cost;
+            Priority = DefaultPriority;
             transform.position = LevelMap.CellToWorld(cell);
 
             BuildPlatform();
@@ -80,9 +92,22 @@ namespace TowerDefense
             Enemy best = null;
             foreach (Enemy enemy in Enemies.GetEnemiesInRadius(transform.position, Range))
             {
-                if (best == null || enemy.DistanceTravelled > best.DistanceTravelled) best = enemy;
+                if (best == null)
+                {
+                    best = enemy;
+                    continue;
+                }
+
+                if (Priority == TargetPriority.First && enemy.DistanceTravelled > best.DistanceTravelled) best = enemy;
+                else if (Priority == TargetPriority.Last && enemy.DistanceTravelled < best.DistanceTravelled) best = enemy;
+                else if (Priority == TargetPriority.Strongest && enemy.Health > best.Health) best = enemy;
             }
             return best;
+        }
+
+        public void CycleTargetPriority()
+        {
+            Priority = (TargetPriority)(((int)Priority + 1) % 3);
         }
 
         /// <summary>Как именно башня атакует — у каждого наследника по-своему.</summary>
