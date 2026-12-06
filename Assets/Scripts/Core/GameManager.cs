@@ -130,6 +130,7 @@ namespace TowerDefense
             Waves.EnemyKilled += OnEnemyKilled;
             Waves.EnemyReachedBase += enemy => PlayerBase.TakeDamage(enemy.DamageToBase);
             Waves.WaveCleared += OnWaveCleared;
+            Waves.EarlyWaveCalled += bonus => Economy.Earn(bonus);
             Waves.AllWavesCleared += () => EndGame(true);
 
             Builder = new BuildController(Map, Economy, Waves, LevelRoot);

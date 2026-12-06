@@ -25,6 +25,7 @@ namespace TowerDefense
         public event Action<Enemy> EnemyKilled;
         public event Action<Enemy> EnemyReachedBase;
         public event Action<int> WaveCleared;
+        public event Action<int> EarlyWaveCalled;
         public event Action AllWavesCleared;
 
         public WavePhase Phase { get; private set; }
@@ -67,8 +68,16 @@ namespace TowerDefense
         /// <summary>Игрок может не ждать отсчёт и вызвать волну сразу.</summary>
         public void CallNextWave()
         {
-            if (CanCallNextWave) StartNextWave();
+            if (!CanCallNextWave) return;
+
+            int bonus = CalculateEarlyCallBonus(Countdown);
+            if (bonus > 0) EarlyWaveCalled?.Invoke(bonus);
+            StartNextWave();
         }
+
+        /// <summary>Одна оставшаяся секунда ожидания превращается в одну монету.</summary>
+        public static int CalculateEarlyCallBonus(float countdown) =>
+            Mathf.Clamp(Mathf.CeilToInt(countdown), 0, Mathf.CeilToInt(FirstWaveDelay));
 
         private void StartNextWave()
         {

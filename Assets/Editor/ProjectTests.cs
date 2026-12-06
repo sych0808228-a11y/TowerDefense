@@ -37,6 +37,7 @@ namespace TowerDefense
             TestEconomy();
             TestLevelMap();
             TestWaveConfiguration();
+            TestEarlyWaveBonus();
             TestFrozenShatter();
             TestProceduralSprites();
         }
@@ -78,6 +79,15 @@ namespace TowerDefense
             Expect(Mathf.Approximately(CannonBall.CalculateDamage(20f, true), 30f),
                 "Замедленная цель должна получить +50% урона");
             Pass(nameof(TestFrozenShatter));
+        }
+
+        private static void TestEarlyWaveBonus()
+        {
+            Expect(WaveSpawner.CalculateEarlyCallBonus(19.1f) == 20, "Дробная секунда должна округляться вверх");
+            Expect(WaveSpawner.CalculateEarlyCallBonus(7f) == 7, "Бонус должен равняться оставшимся секундам");
+            Expect(WaveSpawner.CalculateEarlyCallBonus(-1f) == 0, "Просроченный таймер не должен давать золото");
+            Expect(WaveSpawner.CalculateEarlyCallBonus(100f) == 20, "Бонус не должен превышать задержку первой волны");
+            Pass(nameof(TestEarlyWaveBonus));
         }
 
         private static void TestProceduralSprites()

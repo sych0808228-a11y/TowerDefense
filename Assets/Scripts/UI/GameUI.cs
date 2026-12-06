@@ -168,7 +168,8 @@ namespace TowerDefense
             var waveRect = new Rect(x, 10f, 320f, 44f);
             if (waves.CanCallNextWave)
             {
-                string text = $"Волна {waves.CurrentWave + 1} через {Mathf.CeilToInt(waves.Countdown)} с [Space]";
+                int earlyBonus = WaveSpawner.CalculateEarlyCallBonus(waves.Countdown);
+                string text = $"Волна {waves.CurrentWave + 1} через {Mathf.CeilToInt(waves.Countdown)} с  (+{earlyBonus} зол.) [Space]";
                 if (GUI.Button(waveRect, text, buttonStyle)) waves.CallNextWave();
             }
             else
@@ -265,7 +266,7 @@ namespace TowerDefense
         private void DrawMainMenu()
         {
             DrawDimOverlay(0.55f);
-            GUILayout.BeginArea(CenteredRect(820f, 700f), panelStyle);
+            GUILayout.BeginArea(CenteredRect(980f, 700f), panelStyle);
             GUILayout.Space(20f);
             GUILayout.Label("TOWER DEFENSE", titleStyle);
             GUILayout.Label("Защитите замок от 10 волн врагов", centeredLabelStyle);
@@ -274,6 +275,7 @@ namespace TowerDefense
                 "• Стройте башни на траве за золото.\n" +
                 "• За каждого врага — золото, за пройденную волну — бонус.\n" +
                 "• Комбо: пушка раскалывает замороженных врагов и наносит +50% урона.\n" +
+                "• Вызовите волну раньше и получите золото за оставшиеся секунды.\n" +
                 "• Переживите 10 волн — победа. Замок разрушен — поражение.\n\n" +
                 "<b>Управление:</b> ЛКМ — построить / выбрать башню, ПКМ или Esc — отмена,\n" +
                 "1–4 — башни, Space — волна раньше, U — улучшить, Del — продать,\n" +
