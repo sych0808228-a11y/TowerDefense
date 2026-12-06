@@ -43,6 +43,7 @@ namespace TowerDefense
         public bool IsOverdriveActive => OverdriveTime > 0f;
         public float GameSpeed { get; private set; } = 1f;
         public int BestWave => PlayerPrefs.GetInt(BestWaveKey, 0);
+        public MapTheme SelectedMap { get; private set; } = MapTheme.Forest;
 
         /// <summary>
         /// Точка входа. Unity сама вызывает этот метод после загрузки любой сцены,
@@ -92,6 +93,11 @@ namespace TowerDefense
         {
             CreateLevel();
             SetState(GameState.MainMenu);
+        }
+
+        public void SelectMap(MapTheme theme)
+        {
+            if (State == GameState.MainMenu) SelectedMap = theme;
         }
 
         public void TogglePause()
@@ -149,7 +155,7 @@ namespace TowerDefense
             OverdriveCooldownTime = 0f;
             Tower.FireRateMultiplier = 1f;
 
-            Map = new LevelMap();
+            Map = new LevelMap(SelectedMap);
             Map.BuildVisuals(LevelRoot);
 
             Economy = new Economy(StartGold);

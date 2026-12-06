@@ -58,10 +58,14 @@ namespace TowerDefense
 
         private static void TestLevelMap()
         {
-            var map = new LevelMap();
-            Expect(map.Waypoints.Count >= 2, "Маршрут должен содержать точки");
-            Expect(!map.CanBuild(map.BaseCell), "На дороге у замка строить нельзя");
-            Expect(map.CanBuild(new Vector2Int(0, 0)), "Свободная клетка травы должна быть доступна");
+            foreach (MapTheme theme in Enum.GetValues(typeof(MapTheme)))
+            {
+                var map = new LevelMap(theme);
+                Expect(map.Waypoints.Count >= 2, $"Маршрут {theme} должен содержать точки");
+                Expect(!map.CanBuild(map.BaseCell), $"На дороге у замка карты {theme} строить нельзя");
+            }
+            var forest = new LevelMap();
+            Expect(forest.CanBuild(new Vector2Int(0, 0)), "Свободная клетка травы должна быть доступна");
             Expect(LevelMap.WorldToCell(LevelMap.CellToWorld(new Vector2Int(4, 5))) == new Vector2Int(4, 5),
                 "Преобразование координат клетки должно быть обратимым");
             Pass(nameof(TestLevelMap));

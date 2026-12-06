@@ -415,10 +415,14 @@ namespace TowerDefense
             GUI.Label(new Rect(panel.x + 55f, panel.y + 145f, panel.width - 110f, 48f),
                 "Стройте оборону, сочетайте башни и остановите десять волн тьмы.", centeredLabelStyle);
 
-            float tileWidth = 200f;
-            DrawFeatureTile(new Rect(panel.x + 55f, panel.y + 215f, tileWidth, 94f), "10", "ВОЛН");
-            DrawFeatureTile(new Rect(panel.x + 280f, panel.y + 215f, tileWidth, 94f), "4", "ТИПА БАШЕН");
-            DrawFeatureTile(new Rect(panel.x + 505f, panel.y + 215f, tileWidth, 94f), "+50%", "ЛЕДЯНОЕ КОМБО");
+            GUI.Label(new Rect(panel.x + 55f, panel.y + 198f, panel.width - 110f, 28f), "ВЫБЕРИТЕ КАРТУ", badgeStyle);
+            const float mapGap = 12f;
+            const float mapMargin = 45f;
+            float tileWidth = (panel.width - mapMargin * 2f - mapGap * 2f) / 3f;
+            float mapX = panel.x + mapMargin;
+            DrawMapChoice(new Rect(mapX, panel.y + 232f, tileWidth, 76f), MapTheme.Forest);
+            DrawMapChoice(new Rect(mapX + tileWidth + mapGap, panel.y + 232f, tileWidth, 76f), MapTheme.AutumnRuins);
+            DrawMapChoice(new Rect(mapX + (tileWidth + mapGap) * 2f, panel.y + 232f, tileWidth, 76f), MapTheme.FrozenValley);
 
             GUI.Label(new Rect(panel.x + 70f, panel.y + 330f, panel.width - 140f, 46f),
                 $"ЛУЧШИЙ РЕЗУЛЬТАТ   {game.BestWave} / 10 ВОЛН", badgeStyle);
@@ -431,6 +435,23 @@ namespace TowerDefense
             if (DrawAnimatedMenuButton(new Rect(buttonX, firstY, buttonWidth, buttonHeight), "НАЧАТЬ ИГРУ", "ENTER", ref playButtonHover)) game.StartGame();
             if (DrawAnimatedMenuButton(new Rect(buttonX, firstY + buttonHeight + gap, buttonWidth, buttonHeight), "КАК ИГРАТЬ", string.Empty, ref helpButtonHover)) showHelp = true;
             if (DrawAnimatedMenuButton(new Rect(buttonX, firstY + (buttonHeight + gap) * 2f, buttonWidth, buttonHeight), "ВЫХОД", string.Empty, ref exitButtonHover)) QuitGame();
+        }
+
+        private void DrawMapChoice(Rect rect, MapTheme theme)
+        {
+            bool selected = game.SelectedMap == theme;
+            Color old = GUI.backgroundColor;
+            GUI.backgroundColor = selected ? new Color(1f, 0.78f, 0.30f) : new Color(0.72f, 0.78f, 0.80f);
+            string marker = selected ? "● " : "○ ";
+            var mapButtonStyle = new GUIStyle(buttonStyle)
+            {
+                fontSize = 17,
+                fontStyle = FontStyle.Bold,
+                wordWrap = true,
+                clipping = TextClipping.Clip
+            };
+            if (GUI.Button(rect, marker + LevelMap.GetDisplayName(theme), mapButtonStyle)) game.SelectMap(theme);
+            GUI.backgroundColor = old;
         }
 
         private void DrawFeatureTile(Rect rect, string value, string caption)
