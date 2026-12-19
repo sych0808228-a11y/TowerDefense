@@ -53,6 +53,17 @@ namespace TowerDefense
         {
             game = GetComponent<GameManager>();
             menuBackground = Resources.Load<Texture2D>("UI/menu-background");
+            game.NoticeRequested += OnGameNotice;
+        }
+
+        private void OnDestroy()
+        {
+            if (game != null) game.NoticeRequested -= OnGameNotice;
+        }
+
+        private void OnGameNotice(string text)
+        {
+            ShowNotice(text, text.StartsWith("ИДЕАЛЬНАЯ") ? new Color(1f, 0.84f, 0.24f) : new Color(0.45f, 0.9f, 1f));
         }
 
         private void OnGUI()
@@ -201,7 +212,7 @@ namespace TowerDefense
             if (waves.CanCallNextWave)
             {
                 int earlyBonus = WaveSpawner.CalculateEarlyCallBonus(waves.Countdown);
-                string text = $"<b>ВОЛНА {waves.CurrentWave + 1}</b>: {waves.NextWaveSummary}\n" +
+                string text = $"<b>{waves.NextWaveThreat} · ВОЛНА {waves.CurrentWave + 1}</b>: {waves.NextWaveSummary}\n" +
                     $"через {Mathf.CeilToInt(waves.Countdown)} с · +{earlyBonus} зол. [Space]";
                 var waveButtonStyle = new GUIStyle(buttonStyle) { fontSize = 17, wordWrap = true };
                 if (GUI.Button(waveRect, text, waveButtonStyle)) waves.CallNextWave();
@@ -368,7 +379,8 @@ namespace TowerDefense
             if (tower.CanUpgrade)
             {
                 GUI.enabled = interactive && game.Economy.CanAfford(tower.UpgradeCost);
-                if (GUI.Button(upgradeRect, $"Улучшить [U]\n<color={GoldColor}>{tower.UpgradeCost} зол.</color>", buttonStyle))
+                string upgradeName = tower.Level == Tower.MaxLevel - 1 ? "Специализация [U]" : "Улучшить [U]";
+                if (GUI.Button(upgradeRect, $"{upgradeName}\n<color={GoldColor}>{tower.UpgradeCost} зол.</color>", buttonStyle))
                     game.Builder.UpgradeSelected();
             }
             else

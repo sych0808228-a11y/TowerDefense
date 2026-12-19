@@ -9,16 +9,19 @@ namespace TowerDefense
     public class FrostTower : Tower
     {
         public const float SlowFactor = 0.5f;
+        public float CurrentSlowFactor => Level >= 3 ? 0.35f : SlowFactor;
 
         public float SlowDuration => 1.5f + 0.25f * (Level - 1);
 
-        public override string ExtraInfo => $"Замедление {(1f - SlowFactor) * 100f:0}% на {SlowDuration:0.##} с, бьёт всех в радиусе";
+        public override string ExtraInfo => Level >= 3
+            ? $"Глубокая заморозка {(1f - CurrentSlowFactor) * 100f:0}% · все цели в радиусе"
+            : $"Замедление {(1f - CurrentSlowFactor) * 100f:0}% на {SlowDuration:0.##} с · все цели";
 
         protected override void Attack(Enemy target)
         {
             foreach (Enemy enemy in Enemies.GetEnemiesInRadius(transform.position, Range))
             {
-                enemy.ApplySlow(SlowFactor, SlowDuration);
+                enemy.ApplySlow(CurrentSlowFactor, SlowDuration);
                 enemy.TakeDamage(Damage);
             }
             Effect.SpawnFrostPulse(transform.position, Range);

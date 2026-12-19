@@ -36,6 +36,7 @@ namespace TowerDefense
         public bool CanCallNextWave => Phase == WavePhase.Waiting;
         public IReadOnlyList<Enemy> ActiveEnemies => activeEnemies;
         public string NextWaveSummary => CurrentWave < waves.Count ? waves[CurrentWave].GetSummary() : "последняя волна";
+        public string NextWaveThreat => CurrentWave < waves.Count ? waves[CurrentWave].GetThreatLabel() : string.Empty;
         public int LastWaveLeaks { get; private set; }
 
         private readonly List<Enemy> activeEnemies = new List<Enemy>();

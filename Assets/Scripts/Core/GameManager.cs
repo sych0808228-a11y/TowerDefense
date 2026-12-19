@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace TowerDefense
@@ -44,6 +45,7 @@ namespace TowerDefense
         public float GameSpeed { get; private set; } = 1f;
         public int BestWave => PlayerPrefs.GetInt(BestWaveKey, 0);
         public MapTheme SelectedMap { get; private set; } = MapTheme.Forest;
+        public event Action<string> NoticeRequested;
 
         /// <summary>
         /// Точка входа. Unity сама вызывает этот метод после загрузки любой сцены,
@@ -190,7 +192,12 @@ namespace TowerDefense
 
         private void OnWaveCleared(int waveNumber)
         {
-            Economy.Earn(WaveBonus(waveNumber, Waves.LastWaveLeaks == 0));
+            bool flawless = Waves.LastWaveLeaks == 0;
+            int reward = WaveBonus(waveNumber, flawless);
+            Economy.Earn(reward);
+            NoticeRequested?.Invoke(flawless
+                ? $"ИДЕАЛЬНАЯ ЗАЩИТА! Волна {waveNumber} · +{reward} золота"
+                : $"Волна {waveNumber} отражена · +{reward} золота");
 
             if (waveNumber > BestWave)
             {

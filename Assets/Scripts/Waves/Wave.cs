@@ -51,5 +51,20 @@ namespace TowerDefense
             }
             return result;
         }
+
+        public string GetThreatLabel()
+        {
+            int fast = 0;
+            int armored = 0;
+            foreach (SpawnGroup group in Groups)
+            {
+                if (group.Type == EnemyType.Boss) return "БОСС";
+                if (group.Type == EnemyType.Fast) fast += group.Count;
+                if (group.Type == EnemyType.Armored) armored += group.Count;
+            }
+            if (armored >= 6) return "ТЯЖЁЛАЯ";
+            if (fast >= 10) return "БЫСТРАЯ";
+            return "ОБЫЧНАЯ";
+        }
     }
 }

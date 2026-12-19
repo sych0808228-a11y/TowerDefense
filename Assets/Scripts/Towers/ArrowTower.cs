@@ -7,6 +7,10 @@ namespace TowerDefense
     {
         private const float ArrowSpeed = 9f;
 
+        public override string ExtraInfo => Level >= 3
+            ? $"Двойной залп · приоритет: {PriorityName}"
+            : $"Быстрая одиночная атака · приоритет: {PriorityName}";
+
         protected override Transform BuildHead()
         {
             Transform head = base.BuildHead();
@@ -26,6 +30,14 @@ namespace TowerDefense
         protected override void Attack(Enemy target)
         {
             Projectile.Launch<Arrow>(MuzzlePosition, target, Damage, ArrowSpeed, Enemies);
+            if (Level < 3) return;
+
+            foreach (Enemy second in Enemies.GetEnemiesInRadius(transform.position, Range))
+            {
+                if (second == target) continue;
+                Projectile.Launch<Arrow>(MuzzlePosition, second, Damage * 0.65f, ArrowSpeed, Enemies);
+                break;
+            }
         }
     }
 }

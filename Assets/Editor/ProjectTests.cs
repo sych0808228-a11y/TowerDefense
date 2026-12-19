@@ -80,6 +80,7 @@ namespace TowerDefense
             Expect(waves.Count == 10, "Для завершённой игры требуется ровно 10 волн");
             Expect(waves[0].TotalEnemies == 8, "Первая волна должна содержать 8 врагов");
             Expect(!string.IsNullOrEmpty(waves[2].GetSummary()), "Состав волны должен отображаться в разведке");
+            Expect(waves[9].GetThreatLabel() == "БОСС", "Финальная волна должна предупреждать о боссе");
             Expect(waves[0].HealthMultiplier < waves[9].HealthMultiplier, "Сложность волн должна расти");
             Pass(nameof(TestWaveConfiguration));
         }

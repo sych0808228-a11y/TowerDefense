@@ -9,7 +9,9 @@ namespace TowerDefense
 
         public float SplashRadius => 1.0f + 0.15f * (Level - 1);
 
-        public override string ExtraInfo => $"Радиус взрыва: {SplashRadius:0.##}. Ледяной раскол: +50% по замедленным";
+        public override string ExtraInfo => Level >= 3
+            ? $"Радиус {SplashRadius:0.##} · контузия · ледяной раскол +50%"
+            : $"Радиус взрыва: {SplashRadius:0.##} · ледяной раскол +50%";
 
         protected override float BarrelLength => 0.4f;
         protected override float BarrelWidth => 0.24f;
@@ -33,6 +35,7 @@ namespace TowerDefense
         {
             CannonBall ball = Projectile.Launch<CannonBall>(MuzzlePosition, target, Damage, BallSpeed, Enemies);
             ball.SplashRadius = SplashRadius;
+            ball.AppliesConcussion = Level >= 3;
         }
     }
 }

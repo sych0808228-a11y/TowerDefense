@@ -8,6 +8,7 @@ namespace TowerDefense
         public const float FrozenDamageMultiplier = 1.5f;
 
         public float SplashRadius { get; set; } = 1f;
+        public bool AppliesConcussion { get; set; }
 
         protected override bool IsHoming => false;
 
@@ -25,6 +26,7 @@ namespace TowerDefense
             {
                 bool shatter = enemy.IsSlowed;
                 enemy.TakeDamage(CalculateDamage(Damage, shatter));
+                if (AppliesConcussion) enemy.ApplySlow(0.72f, 0.9f);
                 if (shatter) Effect.SpawnIceShatter(enemy.transform.position, 0.55f);
             }
             Effect.SpawnExplosion(point, SplashRadius);
