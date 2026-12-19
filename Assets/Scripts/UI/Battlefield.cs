@@ -46,12 +46,40 @@ namespace Realm
                     Line(p-Vector2.right*12,p+Vector2.right*12,6,hover?Ink:Gold);
                     Line(p-Vector2.up*12,p+Vector2.up*12,6,hover?Ink:Gold);
                 }
-                else Turret(p,t);
+                else
+                {
+                    if(B.Boost>0)Dot(p,47+4*Mathf.Sin(Time.time*11),new Color(1,.63f,.08f,.42f));
+                    Turret(p,t);
+                }
             }
             foreach(var e in B.Enemies)Monster(e);
             foreach(var f in B.Effects)
             {
-                if(f.Target!=null)
+                float progress=f.Progress;
+                if(f.Type==Effect.Coin)
+                {
+                    var pos=f.To-Vector2.up*(32+60*progress);
+                    var rect=new Rect(pos.x-37,pos.y-16,74,32);
+                    Box(rect,Ink,14);
+                    Text(rect,"+"+(int)f.Radius,20,Gold);
+                }
+                else if(f.Type==Effect.Meteor)
+                {
+                    Dot(f.To,f.Radius,new Color(1,.2f,.02f,.22f));
+                    for(int i=9;i>=0;i--)
+                    {
+                        var head=Vector2.LerpUnclamped(f.From,f.To,progress-i*.035f);
+                        Dot(head,24-i*2,Tints[1]);
+                        Dot(head,16-i*1.6f,Gold);
+                    }
+                }
+                else if(f.Type==Effect.Blast)
+                {
+                    Dot(f.To,f.Radius,new Color(1,.31f,.04f,.42f*(1-progress)));
+                    Dot(f.To,f.Radius*(1-progress)*.7f,new Color(1,.86f,.45f,.86f*(1-progress)));
+                    Sparks(f.To,progress,f.Radius,24);
+                }
+                else if(f.Target!=null)
                 {
                     Vector2 p=Vector2.Lerp(f.From,f.To,f.Progress);
                     p.y-=Mathf.Sin(f.Progress*Mathf.PI)*35;
@@ -68,7 +96,30 @@ namespace Realm
                 {
                     Color tone=Tints[f.Type];tone.a=.6f*(1-f.Progress);
                     Dot(f.To,f.Radius*f.Progress,tone);
+                    if(f.Type==1)Sparks(f.To,progress,f.Radius,9);
                 }
+            }
+            if(aiming&&mouse.y>88+top&&mouse.y<760-top)
+            {
+                bool valid=B.Enemies.Exists(e=>Vector2.Distance(e.Position,mouse)<=Battle.ImpactRadius);
+                Color tint=valid?Gold:Tints[1];
+                Dot(mouse,Battle.ImpactRadius,new Color(tint.r,tint.g,tint.b,.23f));
+                for(int i=0;i<36;i++)
+                {
+                    float a=Time.time+i*Mathf.PI/18;
+                    Dot(mouse+new Vector2(Mathf.Sin(a),Mathf.Cos(a))*Battle.ImpactRadius,4,tint);
+                }
+                Dot(mouse,10,Ink);Dot(mouse,6,tint);
+            }
+        }
+        void Sparks(Vector2 p,float progress,float radius,int count)
+        {
+            for(int i=0;i<count;i++)
+            {
+                float a=i*2.4f;
+                Vector2 dir=new Vector2(Mathf.Sin(a),Mathf.Cos(a));
+                var tip=p+dir*(radius*(.37f+progress*.85f)*(1-.11f*(i%4)));
+                Line(tip,tip-dir*(1-progress)*34,6*(1-progress),i%2==0?Gold:Tints[1]);
             }
         }
         void Block(Vector2 p,float w,float h,Color c)=>Box(new Rect(p.x-w/2,p.y-h/2,w,h),c,3);

@@ -29,6 +29,32 @@ namespace Realm
         int spawned, leaks;
         float timer;
         bool usedBoost;
+        public const int ChargeMax=10;
+        public const float ImpactRadius=135;
+        public int Charge {get;private set;}=ChargeMax;
+        public int Chain {get;private set;}
+        public int BestChain {get;private set;}
+        public float ChainTime {get;private set;}
+        public bool CanStrike=>State==Phase.Combat&&Charge==ChargeMax&&Enemies.Count>0;
+        public bool Strike(Vector2 point)
+        {
+            if(!CanStrike||!Enemies.Exists(e=>e.Alive&&Vector2.Distance(e.Position,point)<=ImpactRadius))return false;
+            Charge=0;
+            Effects.Add(new Effect(point+new Vector2(-190,-440),point,Effect.Meteor,.32f,ImpactRadius));
+            Sound?.Invoke(5);
+            return true;
+        }
+        void Reward(Enemy enemy)
+        {
+            Gold+=enemy.Reward;
+            Kills++;
+            Chain++;
+            BestChain=Mathf.Max(BestChain,Chain);
+            ChainTime=2;
+            Charge=Mathf.Min(ChargeMax,Charge+(Chain%4==0?2:1));
+            if(Chain%4==0)Sound?.Invoke(7);
+            Effects.Add(new Effect(enemy.Position,enemy.Position,Effect.Coin,.53f,enemy.Reward));
+        }
         public bool Ready=>State==Phase.Combat&&!usedBoost;
         public bool Active=>State==Phase.Planning||State==Phase.Combat;
 
@@ -83,7 +109,8 @@ namespace Realm
             if(State!=Phase.Planning)return;
             Gold+=Early;
             Round++;
-            spawned=leaks=0;
+            spawned=leaks=Chain=0;
+            ChainTime=0;
             timer=Wait=0;
             usedBoost=false;
             State=Phase.Combat;
@@ -107,6 +134,8 @@ namespace Realm
                 if(Wait<=0)StartWave();
                 return;
             }
+            ChainTime=Mathf.Max(0,ChainTime-dt);
+            if(ChainTime==0)Chain=0;
             Boost=Mathf.Max(0,Boost-dt);
             timer-=dt;
             if(spawned<Pending.Order.Length&&timer<=0)
@@ -123,11 +152,13 @@ namespace Realm
             for(int i=Enemies.Count-1;i>=0;i--)
             {
                 var e=Enemies[i];
-                if(!e.Alive){Gold+=e.Reward;Kills++;Enemies.RemoveAt(i);continue;}
+                if(!e.Alive){Reward(e);Enemies.RemoveAt(i);continue;}
                 e.Advance(Map,dt);
                 if(e.Distance<Map.Length)continue;
                 Enemies.RemoveAt(i);
                 leaks++;
+                Chain=0;
+                ChainTime=0;
                 Lives=e.Kind==Breed.Ogre&&Round==Mission.Waves?0:Mathf.Max(0,Lives-e.Breach);
                 Sound?.Invoke(3);
                 if(Lives==0){State=Phase.Defeat;return;}

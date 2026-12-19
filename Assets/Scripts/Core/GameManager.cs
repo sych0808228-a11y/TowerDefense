@@ -9,7 +9,7 @@ namespace Realm
         public int Unlocked=>Mathf.Clamp(PlayerPrefs.GetInt("RealmFrontier"),0,Campaign.Count-1);
         public bool Muted=>PlayerPrefs.GetInt("RealmMute")==1;
         AudioSource audioOut;
-        readonly AudioClip[] clips=new AudioClip[5];
+        readonly AudioClip[] clips=new AudioClip[8];
         float lastShot, accumulator;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -20,15 +20,20 @@ namespace Realm
             if(Camera.main==null)new GameObject("Camera").AddComponent<Camera>();
             if(FindFirstObjectByType<AudioListener>()==null)gameObject.AddComponent<AudioListener>();
             audioOut=gameObject.AddComponent<AudioSource>();
-            int[] notes={660,330,160,92,523};
+            int[] notes={660,330,160,92,523,840,68,784};
             for(int j=0;j<clips.Length;j++)
             {
                 var samples=new float[j==2?1800:11025];
+                var noise=new System.Random(47);
                 for(int i=0;i<samples.Length;i++)
                 {
                     float t=i/22050f;
                     float a=notes[j]*t*Mathf.PI*2;
+                    if(j==5)a*=1-1.25f*t;
+                    if(j==7&&t>.09f)a*=1.5f;
+                    if(j==6)a*=1-.8f*t;
                     samples[i]=.13f*(Mathf.Sin(a)+.45f*Mathf.Sin(a*1.5f))*Mathf.Exp(-t*(j==2?64:11))*Mathf.Min(1,t*250);
+                    if(j==6)samples[i]+=(.14f*(float)(noise.NextDouble()-.5)+.2f*Mathf.Sin(a))*Mathf.Exp(-9*t);
                 }
                 clips[j]=AudioClip.Create("Chime",samples.Length,1,22050,false);
                 clips[j].SetData(samples,0);

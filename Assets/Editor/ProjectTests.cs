@@ -17,6 +17,18 @@ namespace Realm
         [MenuItem("Realm/Run campaign tests")]
         public static void Run()
         {
+            var test=new Battle(0);
+            Check(!test.Strike(Vector2.zero),"No meteor before combat");
+            test.StartWave();
+            test.Tick(1f/60);
+            var gate=test.Map.Path[0];
+            Check(!test.Strike(new Vector2(1500,800))&&test.CanStrike,"Miss preserves charge");
+            for(int i=0;i<3;i++)test.Enemies.Add(new Enemy(Breed.Goblin,1,gate,0));
+            Check(test.Strike(gate)&&!test.Strike(gate),"No double cast");
+            for(int i=0;i<22;i++)test.Tick(1f/60);
+            Check(test.Kills==4&&test.Chain==4&&test.Charge==5,"Combo bonus");
+            for(int i=0;i<130;i++)test.Tick(1f/60);
+            Check(test.Chain==0&&test.BestChain==4,"Combo timeout");
             var boss=new Enemy(Breed.Ogre,1,Vector2.zero,0);
             boss.Hit(100);
             boss.Advance(new LevelMap(new Campaign(0)),4);

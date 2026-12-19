@@ -3,6 +3,7 @@ namespace Realm
 {
     public sealed class Effect
     {
+        public const int Meteor=4, Blast=5, Coin=6;
         public readonly Vector2 From;
         public Vector2 To;
         public readonly int Type;
@@ -20,6 +21,14 @@ namespace Realm
             if(Target!=null&&Target.Alive)To=Target.Position;
             left-=dt;
             if(left>0)return false;
+            if(Type==Meteor)
+            {
+                foreach(var e in b.Enemies)
+                    if(e.Alive&&Vector2.Distance(e.Position,To)<=Radius)
+                        e.Hit(65+9*b.Round+2*b.Mission.Index,true);
+                b.Pulse(To,Blast,Radius);
+                b.Sound?.Invoke(6);
+            }
             if(Target==null)return true;
             if(Radius==0){if(Target.Alive)Target.Hit(damage);}
             else
