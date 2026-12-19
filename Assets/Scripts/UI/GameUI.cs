@@ -90,6 +90,13 @@ namespace Realm
             yield return frame;
             Capture("fullscreen");
             Debug.Log($"DISPLAY {Screen.width}x{Screen.height} {Screen.fullScreenMode} desktop={Screen.mainWindowDisplayInfo.width}x{Screen.mainWindowDisplayInfo.height}");
+            for(int i=0;i<6000&&B.Active&&!B.Choosing;i++)
+            {
+                if(B.State==Phase.Planning)B.StartWave();
+                B.Tick(1f/60);
+            }
+            yield return frame;
+            if(B.Choosing)Capture("relics");
             Application.Quit();
         }
         static void Capture(string name)
@@ -176,8 +183,72 @@ namespace Realm
             if(!B.CanStrike||game.Paused)aiming=false;
             Field();
             if(game.Paused||!B.Active){Overlay();return;}
+            if(B.Choosing){RelicMenu();return;}
             Hud();
             if(Event.current.type==EventType.KeyDown)Keys();
+        }
+        static readonly string[] RelicNames={"","Зоркий глаз","Звёздный дождь","Казна","Охота","Ярость","Страж"};
+        static readonly string[] RelicInfo={"","Радиус всех башен растёт на 25. Действует и на новые башни.","В начале каждой волны метеорит получает 5 делений заряда.","Сразу получи 60 золота на строительство или улучшения.","На второй половине пути враги получают метку и на 35% больше урона.","Форсаж длится 9 секунд вместо 5. Доступен раз за волну.","Один раз спасает от смертельного прорыва и оставляет 8 прочности. Боссов не остановит."};
+        void RelicMenu()
+        {
+            Box(new Rect(left,top,width,900-2*top),new Color(.01f,.025f,.045f,.8f));
+            Text(new Rect(0,83,1600,55),$"ВОЛНА {B.Round} ОТРАЖЕНА     /     {B.Gold} ЗОЛОТА",21,Gold);
+            Text(new Rect(0,141,1600,80),"Выбери дар маяка",49,Color.white);
+            Text(new Rect(0,212,1600,47),"Выбор действует до конца миссии. Время остановлено.",21,Pale);
+            int pick=-1;
+            var ev=Event.current;
+            if(ev.type==EventType.KeyDown)
+            {
+                if(ev.keyCode>=KeyCode.Alpha1&&ev.keyCode<=KeyCode.Alpha3)pick=ev.keyCode-KeyCode.Alpha1;
+                if(ev.keyCode==KeyCode.Escape||ev.keyCode==KeyCode.P)game.Paused=true;
+                ev.Use();
+            }
+            for(int i=0;i<3;i++)
+            {
+                int id=(B.Round==2?1:4)+i;
+                float x=210+400*i;
+                var card=new Rect(x,294,380,453);
+                bool hot=card.Contains(mouse);
+                Color color=i==0?Tints[0]:i==1?Tints[3]:Gold;
+                Box(card,hot?Gold:color,26);
+                Box(new Rect(x+3,297,374,447),Color.Lerp(Ink,color,hot?.19f:.065f),24);
+                Vector2 center=new Vector2(x+190,393);
+                Dot(center,64,Ink);
+                Dot(center,55,new Color(color.r,color.g,color.b,.14f));
+                if(id==1||id==4)
+                {
+                    Dot(center,35,color);Dot(center,29,Ink);Dot(center,13,color);
+                    if(id==4)for(int j=0;j<4;j++)
+                    {
+                        Vector2 d=new Vector2(Mathf.Sin(j*Mathf.PI/2),Mathf.Cos(j*Mathf.PI/2));
+                        Line(center+d*22,center+d*47,6,color);
+                    }
+                }
+                else if(id==2||id==5)
+                {
+                    for(int j=-1;j<=1;j++)
+                    {
+                        Vector2 a=center+new Vector2(18*j-12,16-15*Mathf.Abs(j));
+                        Line(a,a+new Vector2(23,-36),8,color);
+                        Dot(a,10,Color.white);
+                    }
+                }
+                else if(id==3)
+                {
+                    for(int j=0;j<4;j++)Box(new Rect(center.x-31,center.y+22-j*16,62,12),color,6);
+                }
+                else Crystal(center,36,color);
+                Text(new Rect(x,474,380,46),RelicNames[id],29,color);
+                Text(new Rect(x+28,522,324,113),RelicInfo[id],20,Color.white);
+                Box(new Rect(x+45,659,290,58),hot?Gold:Ink,13);
+                Text(new Rect(x+45,659,290,58),$"Взять   [{i+1}]",21,hot?Ink:Pale);
+                if(GUI.Button(card,GUIContent.none,GUIStyle.none))pick=i;
+            }
+            if(pick>=0&&B.Choose(pick))
+            {
+                slot=choice=-1;
+                Say("Дар получен   •   "+RelicNames[(int)(B.Round==2?B.First:B.Second)]);
+            }
         }
         void Menu()
         {
@@ -418,7 +489,8 @@ namespace Realm
                 Preferences(522);
                 if(Button(new Rect(525,599,265,54),"Заново"))Ask(1);
                 if(Button(new Rect(810,599,265,54),"Карта похода"))Ask(2);
-                Text(new Rect(490,670,620,43),"Esc   •   вернуться в бой",18,Pale);
+                string gifts=B.First==Relic.None?"Esc   •   вернуться в бой":"Дары   /   "+RelicNames[(int)B.First]+(B.Second==Relic.None?"":"   +   "+RelicNames[(int)B.Second])+(B.GuardianSpent?" (использован)":"");
+                Text(new Rect(490,670,620,43),gifts,18,Pale);
             }
             else
             {

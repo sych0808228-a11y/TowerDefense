@@ -59,6 +59,7 @@ namespace Realm
                 Check(b.Gold==150,"Refund");
                 for(int step=0;b.Active&&step<50000;step++)
                 {
+                    if(b.Choosing)b.Choose(0);
                     if(b.State==Phase.Planning)b.StartWave();
                     b.Tick(1f/60);
                 }
@@ -66,11 +67,26 @@ namespace Realm
                 b=new Battle(m);
                 int[] order={0,1,3,2,4,6,7,5,8,9,10,11};
                 int[] types={0,1,3,2,0,1,3,0,2,1,0,3};
-                int expected=0;
+                int expected=0, picks=0;
                 for(int step=0;b.Active&&step<60000;step++)
                 {
                     if(b.State==Phase.Planning)
                     {
+                        if(b.Choosing)
+                        {
+                            int wave=b.Round, gold=b.Gold;
+                            float wait=b.Wait, range=b.Towers[0].Range;
+                            b.StartWave();b.Tick(15);
+                            Check(b.Choosing&&b.Round==wave&&b.Wait==wait&&!b.Choose(3),"Choice blocks countdown");
+                            int option=wave==2?m%3:m/3%3;
+                            Check(b.Choose(option)&&!b.Choose(0),"One relic per tier");
+                            if(wave==2)
+                            {
+                                Check(b.Towers[0].Range==range+(option==0?25:0),"Lens");
+                                Check(b.Gold==gold+(option==2?60:0),"Treasury");
+                            }
+                            picks++;
+                        }
                         for(int i=0;i<order.Length;i++)b.Buy(order[i],types[i]);
                         for(int j=0;j<2;j++)foreach(int site in order)b.Upgrade(site);
                         expected+=b.Pending.Order.Length;
@@ -81,7 +97,7 @@ namespace Realm
                 }
                 Debug.Log($"RUN {m} {b.State} round={b.Round} hp={b.Lives} kills={b.Kills}/{expected}");
 
-                Check(b.State==Phase.Victory&&b.Round==b.Mission.Waves&&b.Remaining==0,"Campaign");
+                Check(picks==2&&b.State==Phase.Victory&&b.Round==b.Mission.Waves&&b.Remaining==0,"Campaign");
             }
             Debug.Log("REALM PASS");
         }

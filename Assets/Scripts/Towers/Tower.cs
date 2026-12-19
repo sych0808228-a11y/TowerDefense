@@ -26,7 +26,8 @@ namespace Realm
         public Aim Priority;
         public float Recoil;
         float cooldown;
-        public float Range=>BaseRange+15*(Level-1);
+        internal float ExtraRange;
+        public float Range=>BaseRange+ExtraRange+15*(Level-1);
         protected abstract float BaseRange {get;}
         protected abstract float Interval {get;}
         protected float Power=>1+.55f*(Level-1);

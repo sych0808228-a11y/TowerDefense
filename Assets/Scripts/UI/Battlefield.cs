@@ -32,7 +32,7 @@ namespace Realm
                 bool hover=Vector2.Distance(p,mouse)<54;
                 if(i==slot||hover&&choice>=0)
                 {
-                    float range=t?.Range??(choice>=0?Tower.Create(choice,p).Range:50);
+                    float range=t?.Range??(choice>=0?Tower.Create(choice,p).Range+(B.First==Relic.Lens?25:0):50);
                     Dot(p,range,new Color(.8f,1,1,.16f));
                     Dot(p,51,Gold);
                 }

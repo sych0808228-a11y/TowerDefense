@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace Realm
 {
+    public enum Relic { None, Lens, Comet, Treasury, Hunt, Fury, Guardian }
     public enum Phase { Planning, Combat, Victory, Defeat }
     public sealed class Battle
     {
@@ -29,6 +30,24 @@ namespace Realm
         int spawned, leaks;
         float timer;
         bool usedBoost;
+        public Relic First {get;private set;}
+        public Relic Second {get;private set;}
+        public bool GuardianSpent {get;private set;}
+        public bool Choosing=>State==Phase.Planning&&(Round==2&&First==Relic.None||Round==4&&Second==Relic.None);
+        public bool Choose(int index)
+        {
+            if(!Choosing||index<0||index>2)return false;
+            if(Round==2)
+            {
+                First=(Relic)(index+1);
+                if(First==Relic.Lens)
+                    foreach(var tower in Towers)if(tower!=null)tower.ExtraRange=25;
+                if(First==Relic.Treasury)Gold+=60;
+            }
+            else Second=(Relic)(index+4);
+            Sound?.Invoke(4);
+            return true;
+        }
         public const int ChargeMax=10;
         public const float ImpactRadius=135;
         public int Charge {get;private set;}=ChargeMax;
@@ -70,6 +89,7 @@ namespace Realm
         {
             if(!Active||slot<0||slot>=Towers.Length||Towers[slot]!=null||type<0||type>=Tower.Costs.Length||Gold<Tower.Costs[type])return false;
             Towers[slot]=Tower.Create(type,Map.Sites[slot]);
+            if(First==Relic.Lens)Towers[slot].ExtraRange=25;
             Gold-=Tower.Costs[type];
             Sound?.Invoke(0);
             return true;
@@ -94,7 +114,7 @@ namespace Realm
         {
             if(!Ready)return;
             usedBoost=true;
-            Boost=5;
+            Boost=Second==Relic.Fury?9:5;
             Sound?.Invoke(1);
         }
         public void Repair()
@@ -106,7 +126,8 @@ namespace Realm
         }
         public void StartWave()
         {
-            if(State!=Phase.Planning)return;
+            if(State!=Phase.Planning||Choosing)return;
+            if(First==Relic.Comet)Charge=Mathf.Min(ChargeMax,Charge+5);
             Gold+=Early;
             Round++;
             spawned=leaks=Chain=0;
@@ -129,7 +150,7 @@ namespace Realm
             if(!Active)return;
             if(State==Phase.Planning)
             {
-                if(Round==0)return;
+                if(Round==0||Choosing)return;
                 Wait=Mathf.Max(0,Wait-dt);
                 if(Wait<=0)StartWave();
                 return;
@@ -146,6 +167,9 @@ namespace Realm
                 Enemies.Add(new Enemy(kind,scale,Map.Path[0],Mission.Chapter));
                 timer+=kind==Breed.Wolf?Pending.Gap*.68f:Pending.Gap;
             }
+            if(Second==Relic.Hunt)
+                foreach(var enemy in Enemies)
+                    if(enemy.Distance>=Map.Length*.5f)enemy.Mark=Mathf.Max(enemy.Mark,.1f);
             foreach(var tower in Towers)tower?.Tick(this,dt);
             for(int i=Effects.Count-1;i>=0;i--)
                 if(Effects[i].Tick(this,dt))Effects.RemoveAt(i);
@@ -159,6 +183,13 @@ namespace Realm
                 leaks++;
                 Chain=0;
                 ChainTime=0;
+                if(Second==Relic.Guardian&&!GuardianSpent&&e.Kind!=Breed.Ogre&&Lives<=e.Breach)
+                {
+                    GuardianSpent=true;
+                    Lives=8;
+                    Sound?.Invoke(4);
+                    continue;
+                }
                 Lives=e.Kind==Breed.Ogre&&Round==Mission.Waves?0:Mathf.Max(0,Lives-e.Breach);
                 Sound?.Invoke(3);
                 if(Lives==0){State=Phase.Defeat;return;}
