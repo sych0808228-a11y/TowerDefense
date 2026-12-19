@@ -96,32 +96,120 @@ namespace Realm
             Box(new Rect(p.x-15,p.y-5,30,36),Ink,12);
             Dot(p+Vector2.up*10,6,Gold);
         }
-        void Turret(Vector2 p,Tower t)
+        void Turret(Vector2 p,Tower t)=>DrawTower(p,t.Type,t.Level,t.Recoil);
+        void DrawTower(Vector2 p,int type,int level,float recoil=0)
         {
-            Color color=Tints[t.Type];
-            var top=p-Vector2.up*(9+t.Level*4-t.Recoil*35);
-            if(t.Type==0)Spire(top,color);
-            else if(t.Type==1)
+            Color color=Tints[type];
+            Color trim=level==3?Gold:level==2?Pale:new Color(.65f,.43f,.28f);
+            var top=p-Vector2.up*(10+level*4-recoil*35);
+            if(level==3)Dot(top,46,new Color(color.r,color.g,color.b,.19f));
+            if(type==0)
             {
-                Dot(top,31,Ink);Dot(top,24,color);
-                Line(top,top+new Vector2(26,-29),31,Ink);
-                Line(top,top+new Vector2(26,-29),23,Color.gray);
-                Dot(top+new Vector2(26,-29),17,Ink);
-                Dot(top+new Vector2(26,-29),9,color);
+                if(level==3)
+                {
+                    foreach(int side in new[]{-1,1})
+                    {
+                        var wing=p+new Vector2(side*27,-10);
+                        Block(wing,26,52,Ink);
+                        Block(wing,20,45,trim);
+                        Block(wing,8,22,Ink);
+                        for(int i=0;i<4;i++)Block(wing-Vector2.up*(25+i*6),34-i*8,8,color);
+                    }
+                }
+                Spire(top,color);
+                if(level>=2)
+                {
+                    Block(top-Vector2.up*11,66,16,Ink);
+                    Block(top-Vector2.up*12,60,8,trim);
+                    foreach(int side in new[]{-1,1})
+                    {
+                        var flag=top+new Vector2(side*25,-1);
+                        Block(flag,13,22,Ink);
+                        Block(flag,9,18,color);
+                        Dot(flag,3,Gold);
+                    }
+                }
+                if(level==3)
+                {
+                    Block(top-Vector2.up*27,54,5,Gold);
+                    Dot(top-Vector2.up*61,9,Gold);
+                    Dot(top-Vector2.up*61,5,Color.white);
+                }
+            }
+            else if(type==1)
+            {
+                Dot(top,27+level*3,Ink);Dot(top,23+level*3,trim);
+                Dot(top,19+level*3,color);
+                if(level>=2)
+                {
+                    Block(top+Vector2.up*19,71,21,Ink);
+                    Block(top+Vector2.up*19,64,13,trim);
+                    for(int i=-1;i<=1;i++)Dot(top+new Vector2(i*21,19),5,Ink);
+                }
+                if(level<3)Barrel(top,new Vector2(23,-27)*(level==1?1:1.32f),level==1?15:21,trim,color);
+                else
+                {
+                    Barrel(top-Vector2.right*15,new Vector2(10,-43),15,Gold,color);
+                    Barrel(top+Vector2.right*15,new Vector2(10,-43),15,Gold,color);
+                }
             }
             else
             {
-                Block(top,40,52,Ink);
-                Block(top,32,49,color*.7f+new Color(0,0,0,.3f));
-                var gem=top-Vector2.up*(33+4*Mathf.Sin(Time.time*3+p.x));
-                Dot(gem,30,Ink);Dot(gem,24,color);Dot(gem,13,Color.white);
-                for(int j=0;j<3;j++)
+                Block(top,40+6*level,48,Ink);
+                Block(top,34+6*level,42,Color.Lerp(Ink,color,.47f));
+                Block(top+Vector2.up*17,45+5*level,7,trim);
+                Block(top-Vector2.up*12,45+5*level,6,trim);
+                var gem=top-Vector2.up*(32+3*Mathf.Sin(Time.time*3+p.x));
+                if(type==2)
                 {
-                    float a=Time.time*2+j*2.094f;
-                    Dot(gem+new Vector2(Mathf.Cos(a)*35,Mathf.Sin(a)*13),6,color);
+                    if(level>=2)
+                        foreach(int side in new[]{-1,1})Crystal(gem+new Vector2(27*side,13),18,color);
+                    Crystal(gem,22+level*4,color);
+                    if(level==3)
+                        for(int j=0;j<3;j++)Crystal(gem+new Vector2((j-1)*21,45),12,Pale);
+                }
+                else
+                {
+                    if(level>=2)
+                        foreach(int side in new[]{-1,1})
+                        {
+                            var tip=gem+new Vector2(33*side,-6);
+                            Line(top+Vector2.right*side*20,tip,13,Ink);
+                            Line(top+Vector2.right*side*20,tip,7,trim);
+                            Dot(tip,10,Ink);Dot(tip,6,color);
+                            Line(tip,gem,3,Color.white);
+                        }
+                    Dot(gem,18+level*3,Ink);Dot(gem,15+level*3,color);Dot(gem,7+level*2,Color.white);
+                    if(level==3)
+                        for(int j=0;j<6;j++)
+                        {
+                            float angle=Time.time*1.6f+j*Mathf.PI/3;
+                            var satellite=gem+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*34;
+                            Dot(satellite,7,Gold);Dot(satellite,4,Color.white);
+                        }
                 }
             }
-            for(int j=0;j<t.Level;j++)Dot(p+new Vector2((j-(t.Level-1)*.5f)*14,28),6,Gold);
+            for(int j=0;j<level;j++)
+            {
+                var mark=p+new Vector2((j-(level-1)*.5f)*14,28);
+                Dot(mark,7,Ink);Dot(mark,5,Gold);
+            }
+        }
+        void Barrel(Vector2 from,Vector2 delta,float r,Color trim,Color color)
+        {
+            var end=from+delta;
+            Line(from,end,r*2,Ink);
+            Line(from,end,r*2-6,Color.gray);
+            Dot(end,r+2,Ink);Dot(end,r-1,trim);Dot(end,r-5,Ink);Dot(end,r-9,color);
+        }
+        void Crystal(Vector2 center,float size,Color color)
+        {
+            var old=GUI.matrix;
+            GUI.matrix=old*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(.62f,1,1))*Matrix4x4.Rotate(Quaternion.Euler(0,0,45));
+            Block(Vector2.zero,size*1.5f,size*1.5f,Ink);
+            Block(Vector2.zero,size*1.24f,size*1.24f,color);
+            Block(Vector2.zero,size*.62f,size*.62f,Color.white);
+            GUI.matrix=old;
         }
         void Monster(Enemy e)
         {

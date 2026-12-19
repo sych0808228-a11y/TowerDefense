@@ -51,6 +51,10 @@ namespace Realm
             var frame=new WaitForEndOfFrame();
             for(int i=0;i<8;i++)yield return frame;
             Capture("menu");
+            help=true;
+            yield return frame;
+            Capture("towers");
+            help=false;
             atlas=true;
             yield return frame;
             Capture("atlas");
@@ -183,10 +187,23 @@ namespace Realm
                 GUI.enabled=true;
                 if(help)
                 {
-                    Box(new Rect(440,90,720,730),new Color(.02f,.045f,.06f),31);
-                    Text(new Rect(465,280,670,65),"Как удержать крепость",30,Gold);
-                    Text(new Rect(481,357,638,205),"Нажми на площадку с плюсом и выбери башню.\nПробел запускает волну. F ускоряет время.\nЛёд усиливает взрыв мортиры на 50%.\nМолния пробивает броню. Q ускоряет все башни.\nU улучшает башню, T меняет цель, P ставит на паузу.",21,Pale);
-                    if(Button(new Rect(610,592,380,62),"Понятно",true))help=false;
+                    Box(new Rect(170,42,1260,816),new Color(.02f,.045f,.06f),31);
+                    Text(new Rect(200,68,1200,54),"Как удержать крепость",35,Gold);
+                    Text(new Rect(210,133,1180,70),"Нажми на плюс и выбери башню. Пробел — начать волну. U — улучшить выбранную башню.\nЛёд усиливает взрыв мортиры на 50%. Гроза пробивает броню.",21,Pale);
+                    for(int i=0;i<4;i++)
+                    {
+                        float x=452+i*254;
+                        Text(new Rect(x-120,219,240,40),Tower.Names[i],25,Tints[i]);
+                        for(int level=1;level<=3;level++)
+                        {
+                            float y=334+(level-1)*142;
+                            if(i==0)Text(new Rect(189,y-42,158,42),"Уровень "+level,21,level==3?Gold:Pale);
+                            DrawTower(new Vector2(x,y),i,level);
+                        }
+                        Text(new Rect(x-125,663,250,42),Tower.Talents[i],19,Gold);
+                    }
+                    Text(new Rect(200,710,1200,40),"F   Скорость      •      T   Цель      •      Q   Форсаж      •      P   Пауза",19,Pale);
+                    if(Button(new Rect(610,769,380,58),"Понятно",true))help=false;
                 }
                 if(Event.current.type==EventType.KeyDown&&Event.current.keyCode==KeyCode.Return&&!Event.current.alt&&!help)Enter(game.Unlocked);
                 return;
