@@ -1,308 +1,91 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace TowerDefense
+namespace Realm
 {
-    public enum MapTheme
+    // Координаты в логическом окне 1600×900. Дорога и движение используют одну кривую.
+    public sealed class LevelMap
     {
-        Forest,
-        AutumnRuins,
-        FrozenValley
-    }
+        public readonly string Name, Art;
+        public readonly Vector2[] Sites;
+        public readonly List<Vector2> Path = new List<Vector2>();
+        public float Length => (Path.Count - 1) * Step;
+        const float Step = 4;
 
-    /// <summary>
-    /// Карта уровня: сетка клеток, дорога врагов и клетки, занятые башнями.
-    /// Обычный C#-класс: он хранит данные и один раз рисует тайлы, Update ему не нужен.
-    /// Центр клетки (x, y) находится в мировой точке (x, y), одна клетка = одна единица Unity.
-    /// </summary>
-    public class LevelMap
-    {
-        public const int Width = 18;
-        public const int Height = 10;
-        // Полный видимый мир камеры, включая поля слева от портала и справа под интерфейсом.
-        private const float BackgroundWidth = 25f;
-        private static readonly Vector3 BackgroundCenter = new Vector3(9.2f, 3.95f, 0f);
-
-        // Повороты дороги в координатах клеток. Между соседними точками дорога идёт по прямой.
-        private static readonly Vector2Int[] ForestPath =
-        {
-            new Vector2Int(0, 8), new Vector2Int(3, 8), new Vector2Int(3, 1), new Vector2Int(8, 1),
-            new Vector2Int(8, 8), new Vector2Int(12, 8), new Vector2Int(12, 2), new Vector2Int(15, 2),
-            new Vector2Int(15, 6), new Vector2Int(17, 6)
+        // Высоты перевалов вдоль пути. Соседние участки связаны сплайном.
+        static readonly int[][] Routes={
+            new[]{420,270,315,590,640,420,245,295,515,620,450},
+            new[]{315,510,640,445,255,360,600,545,280,340,545},
+            new[]{610,380,250,450,640,545,305,245,475,630,485},
+            new[]{280,305,590,630,390,235,505,635,370,260,460},
+            new[]{440,635,420,230,485,640,345,250,540,580,315},
+            new[]{620,480,220,440,645,330,225,465,650,365,230},
+            new[]{265,440,620,365,245,550,630,385,230,445,640},
+            new[]{550,645,335,240,545,450,220,340,630,535,305},
+            new[]{370,235,515,645,285,375,630,415,215,500,630},
+            new[]{225,540,600,345,220,525,650,325,270,600,440},
+            new[]{645,315,225,565,595,285,450,645,340,235,490},
+            new[]{325,650,380,225,545,635,270,345,650,430,245},
+            new[]{520,295,260,600,415,225,510,630,350,265,580},
+            new[]{250,445,650,340,240,560,380,220,475,650,330},
+            new[]{460,610,255,360,645,355,225,570,620,315,440},
+            new[]{635,345,245,575,395,225,595,505,260,380,655},
+            new[]{310,610,430,220,555,475,240,600,490,235,555},
+            new[]{620,235,365,640,270,460,655,245,425,630,260},
+            new[]{260,600,410,220,630,475,250,550,370,220,535},
+            new[]{645,420,230,610,355,235,640,390,245,625,455},
+            new[]{365,245,635,455,225,560,355,645,430,235,615},
+            new[]{420,630,245,530,360,220,605,275,640,455,240},
+            new[]{255,605,330,650,445,225,625,315,470,655,320},
+            new[]{630,295,570,225,650,390,245,650,225,535,375}
         };
-        private static readonly Vector2Int[] AutumnPath =
+        public LevelMap(Campaign mission)
         {
-            new Vector2Int(0, 7), new Vector2Int(4, 7), new Vector2Int(4, 3), new Vector2Int(2, 3),
-            new Vector2Int(2, 1), new Vector2Int(10, 1), new Vector2Int(10, 5), new Vector2Int(14, 5),
-            new Vector2Int(14, 8), new Vector2Int(17, 8)
-        };
-        private static readonly Vector2Int[] FrozenPath =
-        {
-            new Vector2Int(0, 5), new Vector2Int(3, 5), new Vector2Int(3, 8), new Vector2Int(8, 8),
-            new Vector2Int(8, 2), new Vector2Int(13, 2), new Vector2Int(13, 6), new Vector2Int(17, 6)
-        };
-
-        private static readonly Vector2Int[] ForestBuildSites =
-        {
-            new Vector2Int(1, 6), new Vector2Int(1, 3), new Vector2Int(2, 0), new Vector2Int(5, 5),
-            new Vector2Int(5, 2), new Vector2Int(6, 7), new Vector2Int(10, 6), new Vector2Int(10, 2),
-            new Vector2Int(13, 5), new Vector2Int(14, 0), new Vector2Int(16, 4), new Vector2Int(16, 8)
-        };
-        private static readonly Vector2Int[] AutumnBuildSites =
-        {
-            new Vector2Int(1, 5), new Vector2Int(1, 1), new Vector2Int(3, 5), new Vector2Int(5, 7),
-            new Vector2Int(6, 3), new Vector2Int(6, 0), new Vector2Int(9, 7), new Vector2Int(11, 3),
-            new Vector2Int(12, 7), new Vector2Int(13, 2), new Vector2Int(15, 5), new Vector2Int(16, 7)
-        };
-        private static readonly Vector2Int[] FrozenBuildSites =
-        {
-            new Vector2Int(1, 3), new Vector2Int(1, 7), new Vector2Int(4, 6), new Vector2Int(5, 9),
-            new Vector2Int(6, 3), new Vector2Int(7, 1), new Vector2Int(9, 5), new Vector2Int(10, 1),
-            new Vector2Int(11, 4), new Vector2Int(12, 7), new Vector2Int(14, 4), new Vector2Int(15, 8)
-        };
-
-        private static readonly Color GrassLight = new Color(0.31f, 0.53f, 0.25f);
-        private static readonly Color GrassDark = new Color(0.27f, 0.47f, 0.22f);
-        private static readonly Color Road = new Color(0.67f, 0.51f, 0.30f);
-
-        private readonly bool[,] isPath = new bool[Width, Height];
-        private readonly bool[,] isBuildSite = new bool[Width, Height];
-        private readonly Tower[,] towers = new Tower[Width, Height];
-        private readonly List<Vector3> waypoints = new List<Vector3>();
-        private static Sprite roadTextureSprite;
-        private readonly Vector2Int[] pathCorners;
-        private readonly Vector2Int[] buildSites;
-        public MapTheme Theme { get; }
-
-        /// <summary>Точки маршрута врагов в мировых координатах: от портала до замка.</summary>
-        public IReadOnlyList<Vector3> Waypoints => waypoints;
-        public Vector2Int BaseCell => pathCorners[pathCorners.Length - 1];
-        public Vector2Int SpawnCell => new Vector2Int(-1, pathCorners[0].y);
-        public IReadOnlyList<Vector2Int> BuildSites => buildSites;
-
-        public LevelMap(MapTheme theme = MapTheme.Forest)
-        {
-            Theme = theme;
-            pathCorners = GetPath(theme);
-            buildSites = GetBuildSites(theme);
-            // Первый waypoint совпадает с центром портала: враг не приезжает из-за границы карты,
-            // а материализуется внутри портала и оттуда выходит на дорогу.
-            waypoints.Add(CellToWorld(SpawnCell) + Vector3.left * 0.25f);
-            for (int i = 0; i < pathCorners.Length; i++)
+            Name=mission.Title;
+            Art=new[]{"forest-clearing","autumn-ruins","frozen-valley","forest-clearing"}[mission.Chapter];
+            var y=Routes[mission.Index];
+            var p=new Vector2[y.Length];
+            for(int i=0;i<p.Length;i++)p[i]=new Vector2(125+135*i,y[i]);
+            Path.Add(p[0]);
+            for(int i=0;i<p.Length-1;i++)
             {
-                waypoints.Add(CellToWorld(pathCorners[i]));
-                if (i > 0) MarkPath(pathCorners[i - 1], pathCorners[i]);
-            }
-            foreach (Vector2Int site in buildSites) isBuildSite[site.x, site.y] = true;
-        }
-
-        private static Vector2Int[] GetPath(MapTheme theme)
-        {
-            switch (theme)
-            {
-                case MapTheme.AutumnRuins: return AutumnPath;
-                case MapTheme.FrozenValley: return FrozenPath;
-                default: return ForestPath;
-            }
-        }
-
-        private static Vector2Int[] GetBuildSites(MapTheme theme)
-        {
-            switch (theme)
-            {
-                case MapTheme.AutumnRuins: return AutumnBuildSites;
-                case MapTheme.FrozenValley: return FrozenBuildSites;
-                default: return ForestBuildSites;
-            }
-        }
-
-        public static string GetDisplayName(MapTheme theme)
-        {
-            switch (theme)
-            {
-                case MapTheme.AutumnRuins: return "ОСЕННИЕ РУИНЫ";
-                case MapTheme.FrozenValley: return "ЛЕДЯНАЯ ДОЛИНА";
-                default: return "ИЗУМРУДНЫЙ ЛЕС";
-            }
-        }
-
-        public static Vector3 CellToWorld(Vector2Int cell) => new Vector3(cell.x, cell.y, 0f);
-
-        public static Vector2Int WorldToCell(Vector3 world) =>
-            new Vector2Int(Mathf.RoundToInt(world.x), Mathf.RoundToInt(world.y));
-
-        public bool IsInside(Vector2Int cell) =>
-            cell.x >= 0 && cell.x < Width && cell.y >= 0 && cell.y < Height;
-
-        public bool CanBuild(Vector2Int cell) =>
-            IsInside(cell) && isBuildSite[cell.x, cell.y] && !isPath[cell.x, cell.y] && towers[cell.x, cell.y] == null;
-
-        public bool IsBuildSite(Vector2Int cell) => IsInside(cell) && isBuildSite[cell.x, cell.y];
-
-        public Tower GetTower(Vector2Int cell) => IsInside(cell) ? towers[cell.x, cell.y] : null;
-
-        public void SetTower(Vector2Int cell, Tower tower) => towers[cell.x, cell.y] = tower;
-
-        private void MarkPath(Vector2Int from, Vector2Int to)
-        {
-            // System.Math.Sign возвращает -1, 0 или 1 (Mathf.Sign для нуля вернул бы 1).
-            var step = new Vector2Int(System.Math.Sign(to.x - from.x), System.Math.Sign(to.y - from.y));
-            for (Vector2Int cell = from; cell != to; cell += step) isPath[cell.x, cell.y] = true;
-            isPath[to.x, to.y] = true;
-        }
-
-        /// <summary>Рисует траву, дорогу, декорации и портал.</summary>
-        public void BuildVisuals(Transform parent)
-        {
-            var root = new GameObject("Map").transform;
-            root.SetParent(parent, false);
-
-            var random = new System.Random(7); // фиксированное зерно — декорации всегда на одних местах
-            bool hasArtTerrain = BuildArtTerrain(root);
-            if (!hasArtTerrain)
-            {
-                var meadow = SpriteFactory.Create("Continuous Meadow", root, Shape.RoundedSquare, GrassDark, 1f, SortingOrder.Ground);
-                meadow.transform.localPosition = BackgroundCenter;
-                meadow.transform.localScale = new Vector3(BackgroundWidth, BackgroundWidth / (16f / 9f), 1f);
-            }
-
-            // Дорога начинается у портала. Пространство до края экрана закрывает цельный
-            // фон ландшафта, а не искусственная заплатка из дорожного тайла.
-            DrawRoadSegment(root, SpawnCell, pathCorners[0]);
-            for (int i = 1; i < pathCorners.Length; i++) DrawRoadSegment(root, pathCorners[i - 1], pathCorners[i]);
-            foreach (Vector2Int site in buildSites) DrawBuildSite(root, site);
-
-            for (int x = 0; x < Width; x++)
-            {
-                for (int y = 0; y < Height; y++)
+                Vector2 a=p[Mathf.Max(0,i-1)], b=p[i], c=p[i+1], d=p[Mathf.Min(i+2,p.Length-1)];
+                for(int j=1;j<=120;j++)
                 {
-                    var cell = new Vector2Int(x, y);
-                    if (isPath[x, y])
-                    {
-                        if (random.NextDouble() < 0.25) AddRoadStone(root, cell, random);
-                    }
-                    if (!hasArtTerrain && !isPath[x, y] && random.NextDouble() < 0.15) AddDecoration(root, cell, random);
+                    float t=j/120f;
+                    Vector2 next=.5f*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);
+                    while(Vector2.Distance(Path[Path.Count-1],next)>=Step)
+                        Path.Add(Vector2.MoveTowards(Path[Path.Count-1],next,Step));
                 }
             }
-
-            var portalBase = SpriteFactory.Create("Portal Stone Base", root, Shape.Hexagon, new Color(0.18f, 0.16f, 0.22f), 1.28f, SortingOrder.Decoration);
-            portalBase.transform.localPosition = CellToWorld(SpawnCell) + Vector3.left * 0.25f;
-            SpriteFactory.Create("Portal Rune", portalBase.transform, Shape.Ring, new Color(0.72f, 0.43f, 1f, 0.7f), 0.8f, SortingOrder.Decoration + 1);
-            var portal = SpriteFactory.Create("Portal", root, Shape.Diamond, new Color(0.66f, 0.28f, 1f), 0.9f, SortingOrder.Decoration + 2);
-            portal.transform.localPosition = CellToWorld(SpawnCell) + Vector3.left * 0.25f;
-            portal.gameObject.AddComponent<Spinner>().DegreesPerSecond = 60f;
-            SpriteFactory.Create("Portal Core", portal.transform, Shape.Circle, new Color(0.12f, 0.03f, 0.22f), 0.5f, SortingOrder.Decoration + 3);
-            for (int i = 0; i < 5; i++)
+            // Подбираем площадки у изгибов, исключая дорогу и соседние фундаменты.
+            var sites=new List<Vector2>();
+            for(int n=0;n<12;n++)
             {
-                var crystal = SpriteFactory.Create("Portal Crystal", root, Shape.Diamond, new Color(0.58f, 0.25f, 0.95f), 0.22f, SortingOrder.Decoration + 1);
-                float angle = i * Mathf.PI * 2f / 5f;
-                crystal.transform.localPosition = portalBase.transform.localPosition + new Vector3(Mathf.Cos(angle) * 0.62f, Mathf.Sin(angle) * 0.5f, 0f);
+                float best=float.MaxValue;
+                Vector2 site=default;
+                for(int x=175;x<=1425;x+=25)
+                for(int h=175;h<=700;h+=25)
+                {
+                    var q=new Vector2(x,h);
+                    float score=Mathf.Abs(x-(240+n*100))+Mathf.Abs(h-(n%2==0?325:550))*.55f;
+                    if(score>=best||sites.Exists(v=>(v-q).sqrMagnitude<155*155))continue;
+                    float dist=float.MaxValue;
+                    foreach(var v in Path)dist=Mathf.Min(dist,(v-q).sqrMagnitude);
+                    if(dist<95*95||dist>150*150)continue;
+                    best=score;site=q;
+                }
+                if(best==float.MaxValue)throw new System.Exception("No site on "+Name);
+                sites.Add(site);
             }
+            Sites=sites.ToArray();
         }
 
-        private bool BuildArtTerrain(Transform parent)
+        public Vector2 At(float distance)
         {
-            string resource = Theme == MapTheme.AutumnRuins ? "Map/autumn-ruins" :
-                Theme == MapTheme.FrozenValley ? "Map/frozen-valley" : "Map/forest-clearing";
-            Texture2D texture = Resources.Load<Texture2D>(resource);
-            if (texture == null) return false;
-
-            var terrainObject = new GameObject("Painted Forest Terrain");
-            terrainObject.transform.SetParent(parent, false);
-            terrainObject.transform.localPosition = BackgroundCenter;
-
-            var renderer = terrainObject.AddComponent<SpriteRenderer>();
-            // Изображения карт имеют формат 16:9. Этот размер немного превышает
-            // максимальную область камеры, поэтому фон закрывает её целиком без полос.
-            float pixelsPerUnit = texture.width / BackgroundWidth;
-            renderer.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), pixelsPerUnit);
-            renderer.sortingOrder = SortingOrder.Ground;
-            return true;
-        }
-
-        private void DrawRoadSegment(Transform parent, Vector2Int from, Vector2Int to)
-        {
-            Vector3 a = CellToWorld(from);
-            Vector3 b = CellToWorld(to);
-            Vector3 center = (a + b) * 0.5f;
-            bool horizontal = from.y == to.y;
-            float length = Vector2Int.Distance(from, to) + 1.05f;
-
-            // На снегу коричневая грунтовая текстура выглядит чужеродно, поэтому ледяная
-            // карта использует собственную светлую дорожку с мягкими круглыми стыками.
-            Sprite texturedRoad = Theme == MapTheme.FrozenValley ? null : GetRoadTextureSprite();
-            if (texturedRoad != null)
-            {
-                var roadObject = new GameObject("Painted Dirt Road");
-                roadObject.transform.SetParent(parent, false);
-                roadObject.transform.localPosition = center + Vector3.up * 0.025f;
-                var renderer = roadObject.AddComponent<SpriteRenderer>();
-                renderer.sprite = texturedRoad;
-                renderer.drawMode = SpriteDrawMode.Tiled;
-                renderer.size = horizontal ? new Vector2(length, 0.94f) : new Vector2(0.94f, length);
-                renderer.sortingOrder = SortingOrder.Ground + 1;
-                renderer.color = GetRoadTint();
-            }
-            else
-            {
-                Color roadColor = Theme == MapTheme.FrozenValley ? new Color(0.73f, 0.84f, 0.91f) : Road;
-                var road = SpriteFactory.Create("Road", parent, Shape.RoundedSquare, roadColor, 1f, SortingOrder.Ground + 1);
-                road.transform.localPosition = center + Vector3.up * 0.025f;
-                road.transform.localScale = horizontal ? new Vector3(length, 0.94f, 1f) : new Vector3(0.94f, length, 1f);
-            }
-        }
-
-        private Color GetRoadTint()
-        {
-            if (Theme == MapTheme.FrozenValley) return new Color(0.72f, 0.84f, 0.94f);
-            if (Theme == MapTheme.AutumnRuins) return new Color(0.96f, 0.78f, 0.58f);
-            return new Color(0.90f, 0.86f, 0.74f);
-        }
-
-        private void DrawBuildSite(Transform parent, Vector2Int cell)
-        {
-            Color stone = Theme == MapTheme.FrozenValley ? new Color(0.48f, 0.62f, 0.70f, 0.88f) :
-                Theme == MapTheme.AutumnRuins ? new Color(0.38f, 0.27f, 0.18f, 0.88f) :
-                new Color(0.28f, 0.34f, 0.27f, 0.88f);
-            var pad = SpriteFactory.Create("Build Site", parent, Shape.Hexagon, stone, 0.82f, SortingOrder.Ground + 2);
-            pad.transform.localPosition = CellToWorld(cell);
-            SpriteFactory.Create("Build Site Center", pad.transform, Shape.Circle,
-                new Color(0.12f, 0.16f, 0.14f, 0.5f), 0.52f, SortingOrder.Ground + 3);
-
-            var horizontal = SpriteFactory.Create("Build Plus H", pad.transform, Shape.RoundedSquare,
-                new Color(0.82f, 0.78f, 0.58f, 0.8f), 1f, SortingOrder.Ground + 4);
-            horizontal.transform.localScale = new Vector3(0.32f, 0.07f, 1f);
-            var vertical = SpriteFactory.Create("Build Plus V", pad.transform, Shape.RoundedSquare,
-                new Color(0.82f, 0.78f, 0.58f, 0.8f), 1f, SortingOrder.Ground + 4);
-            vertical.transform.localScale = new Vector3(0.07f, 0.32f, 1f);
-        }
-
-        private static Sprite GetRoadTextureSprite()
-        {
-            if (roadTextureSprite != null) return roadTextureSprite;
-            Texture2D texture = Resources.Load<Texture2D>("Map/dirt-road");
-            if (texture == null) return null;
-            texture.wrapMode = TextureWrapMode.Repeat;
-            roadTextureSprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
-                new Vector2(0.5f, 0.5f), texture.width, 0u, SpriteMeshType.FullRect);
-            return roadTextureSprite;
-        }
-
-        private static void AddRoadStone(Transform parent, Vector2Int cell, System.Random random)
-        {
-            var stone = SpriteFactory.Create("Road pebble", parent, Shape.Circle, new Color(0.42f, 0.33f, 0.21f, 0.55f), 0.08f, SortingOrder.Ground + 2);
-            stone.transform.localPosition = CellToWorld(cell) + new Vector3((float)random.NextDouble() * 0.5f - 0.25f, (float)random.NextDouble() * 0.5f - 0.25f, 0f);
-        }
-
-        private static void AddDecoration(Transform parent, Vector2Int cell, System.Random random)
-        {
-            bool flower = random.NextDouble() < 0.5;
-            Color color = flower ? new Color(0.95f, 0.9f, 0.5f) : new Color(0.25f, 0.45f, 0.2f);
-            float size = flower ? 0.1f : 0.22f;
-            var offset = new Vector3((float)random.NextDouble() * 0.6f - 0.3f, (float)random.NextDouble() * 0.6f - 0.3f, 0f);
-
-            SpriteFactory.Create("Decoration", parent, Shape.Circle, color, size, SortingOrder.Decoration)
-                .transform.localPosition = CellToWorld(cell) + offset;
+            float index=Mathf.Clamp(distance/Step,0,Path.Count-1);
+            int i=(int)index;
+            return Vector2.Lerp(Path[i],Path[Mathf.Min(i+1,Path.Count-1)],index-i);
         }
     }
 }

@@ -1,70 +1,37 @@
 using System.Collections.Generic;
 
-namespace TowerDefense
+namespace Realm
 {
-    /// <summary>Группа одинаковых врагов внутри волны: «8 гоблинов, по одному каждые 1.1 с».</summary>
-    public sealed class SpawnGroup
-    {
-        public EnemyType Type { get; }
-        public int Count { get; }
-        public float Interval { get; }
-
-        public SpawnGroup(EnemyType type, int count, float interval)
-        {
-            Type = type;
-            Count = count;
-            Interval = interval;
-        }
-    }
-
-    /// <summary>Одна волна: несколько групп подряд + множитель здоровья (поздние волны крепче).</summary>
     public sealed class Wave
     {
-        public float HealthMultiplier { get; }
-        public IReadOnlyList<SpawnGroup> Groups { get; }
-        public int TotalEnemies
+        public readonly Breed[] Order;
+        public readonly string Intel;
+        public readonly float Gap;
+        public Wave(int number,int map)
         {
-            get
+            var order=new List<Breed>();
+            int knights=number<3?0:number-2;
+            int wolves=number<2?0:number+map%4;
+            int goblins=8+number;
+            if(number==4||number==8)wolves+=6;
+            if(number==10||number==5&&map%6>=3)order.Add(Breed.Ogre);
+            for(int i=0;i<goblins;i++)
             {
-                int total = 0;
-                foreach (SpawnGroup group in Groups) total += group.Count;
-                return total;
+                if(i<knights)order.Add(Breed.Knight);
+                order.Add(Breed.Goblin);
             }
-        }
-
-        public Wave(float healthMultiplier, params SpawnGroup[] groups)
-        {
-            HealthMultiplier = healthMultiplier;
-            Groups = groups;
-        }
-
-        public string GetSummary()
-        {
-            string result = string.Empty;
-            foreach (SpawnGroup group in Groups)
+            for(int i=0;i<wolves;i++)order.Add(Breed.Wolf);
+            if(map%3==1)order.Reverse();
+            if(map%3==2&&number>1)
             {
-                if (result.Length > 0) result += " + ";
-                string name = group.Type == EnemyType.Basic ? "обычных" :
-                    group.Type == EnemyType.Fast ? "быстрых" :
-                    group.Type == EnemyType.Armored ? "бронированных" : "босс";
-                result += $"{group.Count} {name}";
+                var pack=order.GetRange(order.Count-wolves,wolves);
+                order.RemoveRange(order.Count-wolves,wolves);
+                order.InsertRange(order.Count/2,pack);
             }
-            return result;
-        }
-
-        public string GetThreatLabel()
-        {
-            int fast = 0;
-            int armored = 0;
-            foreach (SpawnGroup group in Groups)
-            {
-                if (group.Type == EnemyType.Boss) return "БОСС";
-                if (group.Type == EnemyType.Fast) fast += group.Count;
-                if (group.Type == EnemyType.Armored) armored += group.Count;
-            }
-            if (armored >= 6) return "ТЯЖЁЛАЯ";
-            if (fast >= 10) return "БЫСТРАЯ";
-            return "ОБЫЧНАЯ";
+            Order=order.ToArray();
+            Gap=1.04f-number*.057f;
+            Intel=(order.Contains(Breed.Ogre)?"БОСС   ":"")+$"Гоблины ×{goblins}"+
+                (knights>0?$"   Латники ×{knights}":"")+(wolves>0?$"   Волки ×{wolves}":"");
         }
     }
 }
