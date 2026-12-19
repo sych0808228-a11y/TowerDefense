@@ -13,6 +13,25 @@ namespace Realm
         int mission,slot=-1,choice=-1;
         bool atlas,help;
         float width,scale;
+        float left,top;
+        int confirmation;
+        bool smoke;
+        static void SetDisplay(bool full)
+        {
+            if(Application.isEditor)return;
+            var display=Screen.mainWindowDisplayInfo;
+            if(full)Screen.SetResolution(display.width,display.height,FullScreenMode.FullScreenWindow);
+            else
+            {
+                int unit=Mathf.Max(1,Mathf.Min(display.width/20,display.height/12));
+                Screen.SetResolution(16*unit,9*unit,FullScreenMode.Windowed);
+            }
+        }
+        void Preferences(float y)
+        {
+            if(Button(new Rect(525,y,265,54),game.Muted?"Звук выключен":"Звук включён"))game.ToggleAudio();
+            if(Button(new Rect(810,y,265,54),Screen.fullScreen?"В окно   F11":"На весь экран   F11",false,!Application.isEditor))SetDisplay(!Screen.fullScreen);
+        }
         Vector2 mouse;
         string message;
         float until;
@@ -21,25 +40,38 @@ namespace Realm
             game=GetComponent<GameManager>();
             cover=Resources.Load<Texture2D>("UI/menu-background");
             mission=game.Unlocked;
-            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-realmSmoke")>=0)
-                StartCoroutine(Preview());
+            smoke=System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-realmSmoke")>=0;
+            if(!smoke)SetDisplay(true);
+            else StartCoroutine(Preview());
         }
         // Capture the real Windows player without completing a level or changing progress.
         System.Collections.IEnumerator Preview()
         {
             Application.runInBackground=true;
             var frame=new WaitForEndOfFrame();
-            yield return frame;
+            for(int i=0;i<8;i++)yield return frame;
+            Capture("menu");
             atlas=true;
             yield return frame;
             Capture("atlas");
             Enter(0);
+            yield return frame;
+            Capture("planning");
             B.Buy(0,0);
             B.Buy(1,1);
             B.StartWave();
             for(int i=0;i<330;i++)B.Tick(1f/60);
             yield return frame;
             Capture("battle");
+            game.Paused=true;
+            yield return frame;
+            Capture("pause");
+            SetDisplay(true);
+            for(int i=0;i<18;i++)yield return frame;
+            game.Paused=false;
+            yield return frame;
+            Capture("fullscreen");
+            Debug.Log($"DISPLAY {Screen.width}x{Screen.height} {Screen.fullScreenMode} desktop={Screen.mainWindowDisplayInfo.width}x{Screen.mainWindowDisplayInfo.height}");
             Application.Quit();
         }
         static void Capture(string name)
@@ -51,6 +83,7 @@ namespace Realm
         }
         void Enter(int id)
         {
+            confirmation=0;
             game.Enter(id);
             slot=choice=-1;
             until=0;
@@ -86,16 +119,28 @@ namespace Realm
         }
         bool Button(Rect r,string text,bool primary=false,bool enabled=true,int size=19)
         {
+            enabled&=GUI.enabled;
             bool hover=enabled&&r.Contains(mouse);
             Color fill=primary?Gold:new Color(.10f,.19f,.23f,.96f);
-            if(hover)fill=Color.Lerp(fill,Color.white,.19f);
-            if(!enabled)fill=Color.Lerp(fill,Ink,.7f);
-            Box(r,fill,13);
-            Text(r,text,size,!enabled?Color.gray:primary?Ink:Color.white);
-            return enabled&&GUI.Button(r,GUIContent.none,GUIStyle.none);
+            if(hover)fill=Color.Lerp(fill,Color.white,.16f);
+            if(!enabled)fill=new Color(.082f,.135f,.16f,.98f);
+            var face=r;
+            bool click=enabled&&GUI.Button(r,GUIContent.none,GUIStyle.none);
+            if(hover)face.y+=GUIUtility.hotControl!=0?2:-2;
+            Box(new Rect(r.x,r.y+4,r.width,r.height),primary&&enabled?new Color(.57f,.30f,.09f):new Color(.016f,.035f,.055f),14);
+            Box(face,primary&&enabled?new Color(1,.9f,.61f):new Color(.22f,.33f,.36f),14);
+            Box(new Rect(face.x+1,face.y+1,face.width-2,face.height-2),fill,13);
+            Text(face,text,size,!enabled?new Color(.63f,.71f,.73f):primary?Ink:Color.white);
+            return click;
         }
         void OnGUI()
         {
+            if(Screen.width<1||Screen.height<1)return;
+            if(Event.current.type==EventType.KeyDown&&Event.current.keyCode==KeyCode.F11)
+            {
+                SetDisplay(!Screen.fullScreen);
+                Event.current.Use();
+            }
             scale=Mathf.Min(Screen.width/1600f,Screen.height/900f);
             width=Screen.width/scale;
             float offset=(Screen.height-900*scale)/2;
@@ -106,6 +151,8 @@ namespace Realm
             float x=(width-1600)/2;
             GUI.matrix=GUI.matrix*Matrix4x4.Translate(new Vector3(x,0));
             mouse.x-=x;
+            left=-x;
+            top=-offset/scale;
             if(B==null){Menu();return;}
             Field();
             if(game.Paused||!B.Active){Overlay();return;}
@@ -115,30 +162,38 @@ namespace Realm
         void Menu()
         {
             Box(new Rect(-width,-900,width*3,2700),new Color(.01f,.025f,.055f,atlas?.66f:.26f));
-            if(help&&Event.current.type==EventType.KeyDown&&Event.current.keyCode==KeyCode.Escape)help=false;
+            if(Event.current.type==EventType.KeyDown&&Event.current.keyCode==KeyCode.Escape)
+            {
+                help=atlas=false;
+                Event.current.Use();
+            }
             if(!atlas)
             {
-                Text(new Rect(0,123,1600,130),"REALM GUARD",99,Ink);
-                Text(new Rect(0,116,1600,130),"REALM GUARD",99,Gold);
-                Text(new Rect(0,259,1600,44),"Ч Е Т Ы Р Е    М А Я К А",26,Color.white);
+                Box(new Rect(480,104,640,692),new Color(.024f,.062f,.092f,.9f),36);
+                Box(new Rect(752,148,96,4),Gold,2);
+                Text(new Rect(490,176,620,105),"REALM GUARD",72,Gold);
+                Text(new Rect(500,278,600,46),"Ч Е Т Ы Р Е    М А Я К А",24,Pale);
+                Text(new Rect(500,351,600,49),$"Миссия {game.Unlocked+1:00}    /    "+new Campaign(game.Unlocked).Title,22,Color.white);
                 GUI.enabled=!help;
-                if(Button(new Rect(592,444,416,76),"КАРТА ПОХОДА",true,true,25))atlas=true;
-                if(Button(new Rect(592,538,200,58),"Как играть"))help=true;
-                if(Button(new Rect(808,538,200,58),"Выйти"))Application.Quit();
-                if(Button(new Rect(686,617,228,48),game.Muted?"Звук выключен":"Звук включён"))game.ToggleAudio();
+                if(Button(new Rect(525,420,550,74),game.Unlocked==0?"Начать поход":"Продолжить поход",true,true,26)){Enter(game.Unlocked);return;}
+                if(Button(new Rect(525,514,265,54),"Карта похода"))atlas=true;
+                if(Button(new Rect(810,514,265,54),"Как играть"))help=true;
+                Preferences(588);
+                if(Button(new Rect(525,662,550,54),"Выйти из игры"))Application.Quit();
                 GUI.enabled=true;
                 if(help)
                 {
-                    Box(new Rect(430,257,740,442),Ink,28);
+                    Box(new Rect(440,90,720,730),new Color(.02f,.045f,.06f),31);
                     Text(new Rect(465,280,670,65),"Как удержать крепость",30,Gold);
                     Text(new Rect(481,357,638,205),"Нажми на площадку с плюсом и выбери башню.\nПробел запускает волну. F ускоряет время.\nЛёд усиливает взрыв мортиры на 50%.\nМолния пробивает броню. Q ускоряет все башни.\nU улучшает башню, T меняет цель, P ставит на паузу.",21,Pale);
                     if(Button(new Rect(610,592,380,62),"Понятно",true))help=false;
                 }
-                if(Event.current.type==EventType.KeyDown&&Event.current.keyCode==KeyCode.Return&&!help)atlas=true;
+                if(Event.current.type==EventType.KeyDown&&Event.current.keyCode==KeyCode.Return&&!Event.current.alt&&!help)Enter(game.Unlocked);
                 return;
             }
             var m=new Campaign(mission);
             int start=m.Chapter*6;
+            if(Event.current.type==EventType.KeyDown&&Event.current.keyCode==KeyCode.Return&&!Event.current.alt&&mission<=game.Unlocked){Enter(mission);return;}
             if(Button(new Rect(65,58,170,54),"В меню"))atlas=false;
             Text(new Rect(310,44,980,76),$"Глава {m.Chapter+1}   /   {m.Region}",43,Gold);
             if(Button(new Rect(300,144,135,49),"Назад",false,start>0))mission=start-6;
@@ -179,25 +234,30 @@ namespace Realm
             else if(slot>=0&&B.Towers[slot]!=null)
             {
                 if(key==KeyCode.U)B.Upgrade(slot);
-                if(key==KeyCode.Delete)Sell();
+                if(key==KeyCode.Delete)Ask(3);
                 if(key==KeyCode.T)Cycle(B.Towers[slot]);
             }
             Event.current.Use();
         }
         void Pick(int type)
         {
+            if(B.Gold<Tower.Costs[type]){Say("Не хватает золота");return;}
             if(slot>=0&&B.Towers[slot]==null)
             {
-                if(!B.Buy(slot,type))Say("Не хватает золота");
+                if(B.Buy(slot,type))slot=-1;
                 choice=-1;
             }
             else{slot=-1;choice=type;}
         }
-        void Sell(){B.Sell(slot);slot=-1;}
+        void Ask(int action){confirmation=action;game.Paused=true;}
         void Cycle(Tower t){if(t.Type!=2)t.Priority=(Aim)(((int)t.Priority+1)%3);}
         void Hud()
         {
-            Box(new Rect(0,0,1600,88),Ink);
+            // Keep both control bars at the physical edges on taller displays.
+            var fieldMatrix=GUI.matrix;
+            GUI.matrix=fieldMatrix*Matrix4x4.Translate(new Vector3(0,top));
+            mouse.y-=top;
+            Box(new Rect(left,0,width,88),Ink);
             Text(new Rect(22,9,175,65),B.Gold+" зол.",26,Gold);
             Text(new Rect(205,9,185,65),"Замок  "+B.Lives+"/20",21,new Color(1,.55f,.46f));
             Text(new Rect(405,9,190,65),$"Волна  {B.Round}/{B.Mission.Waves}",21,Pale);
@@ -211,7 +271,10 @@ namespace Realm
             else Text(new Rect(610,8,720,67),B.Mission.Title+"    /    Осталось врагов  "+B.Remaining,21,Color.white);
             if(Button(new Rect(1380,14,93,59),"×"+game.Speed))game.Speed=3-game.Speed;
             if(Button(new Rect(1485,14,100,59),"Пауза"))game.Paused=true;
-            if(Event.current.type==EventType.MouseDown&&mouse.y>90&&mouse.y<760)
+            GUI.matrix=fieldMatrix;
+            mouse.y+=top;
+            if(Event.current.type==EventType.MouseDown&&Event.current.button==1){slot=choice=-1;Event.current.Use();}
+            if(Event.current.type==EventType.MouseDown&&mouse.y>88+top&&mouse.y<760-top)
             {
                 slot=-1;
                 if(Event.current.button==0)
@@ -223,15 +286,25 @@ namespace Realm
                 choice=-1;
                 Event.current.Use();
             }
-            Box(new Rect(0,760,1600,140),Ink);
+            GUI.matrix=fieldMatrix*Matrix4x4.Translate(new Vector3(0,-top));
+            mouse.y+=top;
+            Box(new Rect(left,760,width,140),Ink);
             var t=slot<0?null:B.Towers[slot];
             if(t==null)
             {
                 for(int i=0;i<4;i++)
                 {
                     float x=17+i*210;
-                    if(Button(new Rect(x,780,198,100),Tower.Names[i]+"   "+Tower.Costs[i]+"\n"+Tower.Roles[i],choice==i,B.Gold>=Tower.Costs[i],18))Pick(i);
-                    Box(new Rect(x+24,870,150,4),Tints[i],2);
+                    bool canBuy=B.Gold>=Tower.Costs[i];
+                    var card=new Rect(x,780,198,100);
+                    if(Button(card,"",choice==i,canBuy))Pick(i);
+                    Color title=choice==i?Ink:canBuy?Color.white:Pale;
+                    Dot(new Vector2(x+24,808),13,Ink);
+                    Text(new Rect(x+10,794,28,28),(i+1).ToString(),16,Tints[i]);
+                    Text(new Rect(x+46,790,146,36),Tower.Names[i],21,title,true);
+                    Text(new Rect(x,824,198,25),Tower.Roles[i],16,title);
+                    Text(new Rect(x,850,198,25),Tower.Costs[i]+" зол.",17,choice==i?Ink:canBuy?Gold:Pale);
+                    Box(new Rect(x+28,879,142,3),Tints[i],1);
                 }
                 Text(new Rect(862,779,306,105),choice>=0?"Нажми на площадку +":slot>=0?"Выбери башню  [1–4]":"Площадка +\nоткрывает стройку",19,Pale);
             }
@@ -241,30 +314,64 @@ namespace Realm
                 Text(new Rect(25,820,410,58),(t.Level==3?"Активно • ":"Ур. 3 • ")+Tower.Talents[t.Type],18,Pale,true);
                 if(Button(new Rect(458,787,212,83),t.Type==2?"Все в радиусе":"Цель [T]\n"+new[]{"Первый","Сильный","Последний"}[(int)t.Priority],false,t.Type!=2))Cycle(t);
                 if(Button(new Rect(684,787,230,83),t.Level==3?"Макс. уровень":"Улучшить [U]\n"+t.Price+" зол.",true,t.Level<3&&B.Gold>=t.Price))B.Upgrade(slot);
-                if(Button(new Rect(929,787,220,83),"Продать [Del]\n+"+t.Refund))Sell();
+                if(Button(new Rect(929,787,220,83),"Продать [Del]\n+"+t.Refund))Ask(3);
             }
             if(Button(new Rect(1180,787,192,83),B.Boost>0?$"Форсаж {B.Boost:0.0} с":"Форсаж [Q]\nРаз за волну",false,B.Ready,17))B.Overdrive();
             if(Button(new Rect(1386,787,198,83),"Ремонт [R]\n+4 за 40 зол.",false,B.Lives<20&&B.Gold>=40,17))B.Repair();
+            GUI.matrix=fieldMatrix;
+            mouse.y-=top;
             string banner=Time.unscaledTime<until?message:plan?B.Round==0?"Построй башни и запусти волну":B.Message:"";
-            if(banner.Length>0){Box(new Rect(570,99,460,43),Ink,21);Text(new Rect(570,99,460,43),banner,18,Gold);}
+            if(banner.Length>0){Box(new Rect(570,99+top,460,43),Ink,21);Text(new Rect(570,99+top,460,43),banner,18,Gold);}
         }
         void Overlay()
         {
             Box(new Rect(-width,-900,width*3,2700),new Color(0,0,0,.62f));
-            Box(new Rect(445,199,710,502),Ink,30);
-            bool win=B.State==Phase.Victory;
-            Text(new Rect(470,241,660,76),game.Paused?"Пауза":win?"Победа":"Крепость пала",48,Gold);
-            string caption=win&&mission==23?"Маяки зажглись. Над королевством снова рассвет.":B.Mission.Title;
-            Text(new Rect(465,326,670,60),caption,22,Color.white);
-            Text(new Rect(455,398,690,52),$"Убито {B.Kills}   ·   Без потерь {B.Perfect}   ·   Звёзд {B.Stars}/3",21,Pale);
-            if(Button(new Rect(525,485,550,70),game.Paused?"Продолжить":win?"Карта похода":"Повторить",true))
+            bool escape=Event.current.type==EventType.KeyDown&&(Event.current.keyCode==KeyCode.Escape||Event.current.keyCode==KeyCode.P);
+            if(confirmation!=0)
             {
-                if(game.Paused)game.Paused=false;else Enter(win?-1:mission);
+                bool sale=confirmation==3;
+                Box(new Rect(445,311,710,278),Ink,28);
+                string question=sale?"Продать башню за "+B.Towers[slot].Refund+" зол.?":confirmation==1?"Начать бой заново?":"Вернуться на карту?";
+                Text(new Rect(470,347,660,64),question,32,Gold);
+                Text(new Rect(470,410,660,49),sale?"Вернётся 70% вложенного золота.":"Текущий бой не сохранится.",21,Pale);
+                if(Button(new Rect(525,485,265,54),"Отмена")||escape)
+                {
+                    confirmation=0;
+                    game.Paused=!sale;
+                    return;
+                }
+                if(Button(new Rect(810,485,265,54),sale?"Продать":"Подтвердить",true))
+                {
+                    if(sale){B.Sell(slot);slot=-1;confirmation=0;game.Paused=false;}
+                    else Enter(confirmation==1?mission:-1);
+                }
                 return;
             }
-            if(Button(new Rect(525,573,265,54),"Заново"))Enter(mission);
-            if(Button(new Rect(810,573,265,54),"Карта похода"))Enter(-1);
-            if(game.Paused&&Event.current.type==EventType.KeyDown&&(Event.current.keyCode==KeyCode.Escape||Event.current.keyCode==KeyCode.P))game.Paused=false;
+            Box(new Rect(445,155,710,590),Ink,30);
+            bool win=B.State==Phase.Victory;
+            bool next=win&&mission+1<Campaign.Count;
+            Text(new Rect(470,192,660,76),game.Paused?"Пауза":win?"Победа":"Крепость пала",48,Gold);
+            string caption=win&&!next?"Маяки зажглись. Над королевством снова рассвет.":B.Mission.Title;
+            Text(new Rect(465,274,670,60),caption,22,Color.white);
+            Text(new Rect(455,342,690,52),game.Paused?$"Волна {B.Round}/{B.Mission.Waves}    ·    Замок {B.Lives}/20    ·    {B.Gold} зол.":$"Побеждено {B.Kills}   ·   Без потерь {B.Perfect}   ·   Звёзд {B.Stars}/3",21,Pale);
+            string action=game.Paused?"Продолжить":next?"Следующая миссия":win?"Карта похода":"Повторить";
+            if(Button(new Rect(525,428,550,70),action,true)||escape&&game.Paused)
+            {
+                if(game.Paused)game.Paused=false;else Enter(next?mission+1:win?-1:mission);
+                return;
+            }
+            if(game.Paused)
+            {
+                Preferences(522);
+                if(Button(new Rect(525,599,265,54),"Заново"))Ask(1);
+                if(Button(new Rect(810,599,265,54),"Карта похода"))Ask(2);
+                Text(new Rect(490,670,620,43),"Esc   •   вернуться в бой",18,Pale);
+            }
+            else
+            {
+                if(Button(new Rect(525,522,550,54),next||!win?"Карта похода":"Повторить")){Enter(next||!win?-1:mission);return;}
+                if(Button(new Rect(525,599,550,54),"Главное меню")){Enter(-1);atlas=false;}
+            }
         }
     }
 }
