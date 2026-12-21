@@ -6,6 +6,14 @@ namespace Relay
     public sealed class Front
     {
         public const int Count=21;
+        [System.NonSerialized] public bool sandbox;
+        public bool CanPlay(int index)=>index>=0&&index<Count&&(sandbox||index<=cleared);
+        public Front UnlockedCopy()
+        {
+            var copy=JsonUtility.FromJson<Front>(JsonUtility.ToJson(this));
+            copy.sandbox=true;copy.tech=(1<<Research.Length)-1;
+            return copy;
+        }
         public int cleared,tech,record,medals;
         public int[] stars=new int[Count+9];
         public int ScoreIndex(Operation o)=>o.mission>=0?o.mission:Count+(o.map<0?o.sector:3+o.map);
@@ -54,7 +62,7 @@ namespace Relay
         public bool Has(int i)=>(tech&(1<<i))!=0;
         public int Points
         {
-            get{int n=cleared;for(int i=0;i<12;i++)if(Has(i))n-=Cost(i);return n;}
+            get{if(sandbox)return 0;int n=cleared;for(int i=0;i<12;i++)if(Has(i))n-=Cost(i);return n;}
         }
         public static int Cost(int i)=>i%3==0?1:2;
         static readonly int[] Unlock={6,7,10,8,9};
@@ -77,7 +85,7 @@ namespace Relay
             if(f.kit==null||f.kit.Length!=3)f.kit=new[]{0,1,2};
             return f;
         }
-        public void Save(){PlayerPrefs.SetString(Key,JsonUtility.ToJson(this));PlayerPrefs.Save();}
+        public void Save(){if(sandbox)return;PlayerPrefs.SetString(Key,JsonUtility.ToJson(this));PlayerPrefs.Save();}
         public static string Rule(int id)=>(id%7) switch
         {
             0=>"Защита узла  •  6 волн",

@@ -7,7 +7,7 @@ namespace TowerDefense.EditorTools
     /// <summary>
     /// Работает только в редакторе Unity (папка Editor не попадает в готовую игру).
     /// При открытии проекта создаёт пустую сцену Assets/Scenes/Main.unity и добавляет её в список сборки.
-    /// Сама игра собирается из кода (см. GameManager.CreateOnStartup), поэтому сцене не нужны объекты.
+    /// Сама игра собирается из кода (см. Relay.Command.Boot), поэтому сцене не нужны объекты.
     /// </summary>
     [InitializeOnLoad]
     public static class SceneSetup

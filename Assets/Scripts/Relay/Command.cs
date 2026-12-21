@@ -4,8 +4,6 @@ namespace Relay
     public sealed partial class Command:MonoBehaviour
     {
         Operation op;
-        Realm.GameUI classic;
-        Realm.GameManager host;
         int selected=-1,rate=1;
         bool menu=true,paused;
         float clock,scale;
@@ -13,13 +11,12 @@ namespace Relay
         GUIStyle font;
         readonly Operation[] previews={new Operation(0),new Operation(1),new Operation(2)};
         static readonly string[] Titles={"КАРЬЕР","ЛИТЕЙНАЯ","ПОЛЯРНЫЙ УЗЕЛ"};
-        void Tone(int i)=>host.Play(i);
         void Awake()
         {
-            host=GetComponent<Realm.GameManager>();
-            classic=GetComponent<Realm.GameUI>();
+            InitAudio();
             shader=Resources.Load<Shader>("Relay");
             cam=FindFirstObjectByType<Camera>();
+            if(!cam)cam=new GameObject("Camera").AddComponent<Camera>();
             cam.orthographic=true;
             cam.transform.rotation=Quaternion.Euler(49,-7,0);
             cam.transform.position=-cam.transform.forward*40;
@@ -29,14 +26,9 @@ namespace Relay
             front=Front.Load();mission=Mathf.Min(20,front.cleared);
             LoadSettings();
             cam.GetComponent<Optics>().enabled=PlayerPrefs.GetInt("RelayFX",1)==1;
-            Open();
+            Begin(0);menu=true;
             testing=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-relayTest")>=0;
             if(testing)StartCoroutine(CheckPlayer());
-        }
-        public void Open()
-        {
-            enabled=true;classic.enabled=false;
-            Begin(0);menu=true;
         }
         void Begin(int sector,int id=-1,int map=-1,Operation restored=null)
         {
@@ -45,10 +37,10 @@ namespace Relay
             selected=sale=-1;rate=1;paused=menu=false;clock=0;
             page=0;earned=false;zoom=1;focus=Vector3.zero;
             stats=false;arrival=0;shownWave=-1;
-            op=restored??new Operation(sector,id,id<0?null:front,map);
+            op=restored??new Operation(sector,id,id<0&&!God?null:front,map);
             Terrain();
         }
-        void OnApplicationFocus(bool focus){if(!focus&&enabled&&!menu&&op.Active)paused=true;}
+        void OnApplicationFocus(bool focus){if(!focus)shortcutHeld=false;if(!focus&&enabled&&!menu&&op.Active)paused=true;}
         void Update()
         {
             cam.orthographicSize=Mathf.Max(9.9f,16.3f/cam.aspect);
@@ -85,7 +77,7 @@ namespace Relay
             Sync();
             if(op.stage==Stage.Running&&shownWave!=op.wave&&op.units.Exists(e=>e.kind==3))
             {shownWave=op.wave;arrival=1.6f;}
-            if(testing)return;
+            if(testing||God)return;
             if(before!=op.stage)
             {
                 front.Award(op);front.Save();
@@ -108,19 +100,19 @@ namespace Relay
                 PlayerPrefs.Save();
             }
         }
-        void Panel(Rect r,int color,float opacity=1)=>GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,C(color,opacity),0,3);
+        void Panel(Rect r,int color,float opacity=1)=>GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,C(Ink(color),opacity),0,3);
         void Label(Rect r,string value,int size,int color=0xe7f0f3,bool left=false)
         {
             font??=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,wordWrap=true};
-            font.fontSize=size;font.normal.textColor=C(color);
+            font.fontSize=size;font.normal.textColor=C(Ink(color));
             font.alignment=left?TextAnchor.MiddleLeft:TextAnchor.MiddleCenter;
             GUI.Label(r,value,font);
         }
         bool Button(Rect r,string value,bool accent=false,bool active=true,int size=19)
         {
             bool hover=active&&r.Contains(cursor);
-            Panel(r,!active?0x1b2b35:hover?0xe1faf6:accent?Cyan:0x263e4d);
-            Label(r,value,size,!active?0x889ba4:hover||accent?Dark:0xe9f3f5);
+            Panel(r,!active?0x282a26:hover?0xe2d6be:accent?0xcbb58a:0x40433c);
+            Label(r,value,size,!active?0xaaa99e:hover||accent?Dark:0xe9f3f5);
             if(!active||!GUI.Button(r,GUIContent.none,GUIStyle.none))return false;
             Tone(0);return true;
         }
@@ -148,6 +140,7 @@ namespace Relay
                     +cam.transform.up*Mathf.Clamp(Vector3.Dot(focus,cam.transform.up),-limit,limit);
                 selected=-1;ev.Use();
             }
+            if(ProfileKeys(ev))return;
             if(ev.type==EventType.KeyDown)
             {
                 if(ev.keyCode==KeyCode.F11)Screen.fullScreen=!Screen.fullScreen;
@@ -191,59 +184,6 @@ namespace Relay
                 return;
             }
             Hud();
-        }
-        void Menu()
-        {
-            Dim();
-            Panel(new Rect(104,120,7,179),Amber);
-            Label(new Rect(141,109,900,50),"TOWER DEFENSE     /     ОПЕРАЦИЯ  01",22,Cyan,true);
-            for(int k=0;k<3;k++)
-            {
-                Panel(new Rect(658+k*25,197-k*17,17,75+k*17),k==2?Amber:Cyan);
-                Panel(new Rect(658+k*25,280,17,7),Alloy);
-            }
-            Label(new Rect(132,145,1200,155),"РУБЕЖ",116,0xeaf0f3,true);
-            if(Button(new Rect(857,170,338,72),"КАМПАНИЯ   /   "+front.cleared+" из 21",true)){page=1;return;}
-            if(Button(new Rect(1210,170,280,72),"Исследования")){page=2;return;}
-            if(Button(new Rect(857,253,633,56),"Вооружение и выживание")){page=3;return;}
-            if(Button(new Rect(108,342,440,59),"Новые карты    /    06")){page=4;return;}
-            if(Button(new Rect(568,342,449,59),"Справочник и достижения")){page=5;return;}
-            bool saved=PlayerPrefs.HasKey(SaveKey);
-            if(Button(new Rect(1037,342,453,59),saved?"Продолжить с начала волны":"Нет сохранённого боя",saved,saved)){Resume();return;}
-            for(int i=0;i<3;i++)
-            {
-                float x=108+i*469;
-                Panel(new Rect(x,429,444,228),0x0f202c,.97f);
-                int tint=i==0?Amber:i==1?Red:Cyan;
-                Panel(new Rect(x,429,444,4),tint);
-                for(int lane=0;lane<2;lane++)
-                {
-                    var route=previews[i].roads[lane];
-                    for(int j=1;j<route.Length;j++)
-                    {
-                        var a=route[j-1];var b=route[j];
-                        int steps=1+(int)(Vector3.Distance(a,b)*4);
-                        for(int n=0;n<steps;n++)
-                        {
-                            var v=Vector3.Lerp(a,b,n/(float)steps);
-                            Round(new Vector2(x+354+v.x*4.5f,508-v.z*6),1.6f,tint);
-                        }
-                    }
-                }
-                Label(new Rect(x+24,445,395,36),$"СЕКТОР   0{i+1}     /     "+(i==0?"БАЗОВЫЙ":i==1?"СЛОЖНЫЙ":"ШТУРМ"),17,Amber,true);
-                Label(new Rect(x+23,479,265,64),Titles[i],26,0xffffff,true);
-                int record=PlayerPrefs.GetInt("RelayScore"+i);
-                Label(new Rect(x+24,540,395,35),record>0?$"Лучший результат    {record}/12":"Первый контакт    "+(i==1?"ЮГ":"СЕВЕР"),18,0xb6cbd3,true);
-                if(Button(new Rect(x+23,586,398,51),"РАЗВЕРНУТЬ ОБОРОНУ",i==0)){Begin(i);return;}
-            }
-            if(Button(new Rect(108,741,365,58),"Классика   /   Четыре маяка"))
-            {
-                scene.gameObject.SetActive(false);enabled=false;classic.enabled=true;return;
-            }
-            if(Button(new Rect(496,741,225,58),host.Muted?"Звук выключен":"Звук включён"))host.ToggleAudio();
-            if(Button(new Rect(744,741,225,58),"Ангар"))Showcase(0);
-            if(Button(new Rect(992,741,251,58),"Настройки"))options=true;
-            if(Button(new Rect(1267,741,222,58),"Выход"))Application.Quit();
         }
         void Hud()
         {
@@ -319,6 +259,7 @@ namespace Relay
             Label(new Rect(240,187,1120,120),paused?"ПАУЗА":won?"СЕКТОР УДЕРЖАН":"РЕАКТОР ПОТЕРЯН",57,paused||won?Cyan:Red);
             Label(new Rect(315,320,970,60),$"{Location}     /     ВОЛНА {op.wave}     /     УНИЧТОЖЕНО {op.kills}",24);
             bool campaign=op.mission>=0&&!op.Endless;
+            if(God)Label(new Rect(300,380,1000,44),"Режим бога   /   Результат не записывается",19,Amber);
             if(won)Label(new Rect(300,120,1000,64),$"ЗВЁЗДЫ    {op.Stars} / 3",28,Amber);
             if(Button(new Rect(550,707,500,60),"Статистика башен")){stats=true;offsetRows=0;return;}
             if(earned)Label(new Rect(320,380,960,44),op.mission==20?"Сеть восстановлена. Конвой вернулся.  +1 очко исследований":"+1 очко исследований",19,Amber);
@@ -330,7 +271,7 @@ namespace Relay
                 return;
             }
             if(Button(new Rect(550,529,500,65),campaign&&!won?"К карте кампании":"В меню")){SavePosition();Begin(op.sector);menu=true;if(campaign&&!won)page=1;return;}
-            if(Button(new Rect(550,619,500,65),host.Muted?"Включить звук":"Выключить звук"))host.ToggleAudio();
+            if(Button(new Rect(550,619,500,65),Muted?"Включить звук":"Выключить звук"))ToggleAudio();
         }
         System.Collections.IEnumerator CheckPlayer()
         {
@@ -338,6 +279,24 @@ namespace Relay
             var frame=new WaitForEndOfFrame();
             for(int j=0;j<10;j++)yield return frame;
             Capture("menu");
+            void Shortcut(KeyCode key)
+            {
+                ProfileKeys(new Event{type=EventType.KeyDown,keyCode=key,control=true,shift=true});
+                ProfileKeys(new Event{type=EventType.KeyUp,keyCode=key});
+            }
+            string original=JsonUtility.ToJson(front);
+            string checkpoint=PlayerPrefs.GetString(SaveKey);
+            Shortcut(KeyCode.G);
+            if(!God||!front.CanPlay(20)||!front.Has(11))throw new System.Exception("God shortcut");
+            page=2;yield return frame;Capture("god");
+            page=1;mission=20;yield return frame;Capture("unlocked");
+            page=0;Shortcut(KeyCode.G);Shortcut(KeyCode.R);
+            if(!resetPrompt||God)throw new System.Exception("Reset prompt");
+            yield return frame;Capture("reset");
+            ProfileKeys(new Event{type=EventType.KeyDown,keyCode=KeyCode.Escape});
+            if(resetPrompt||original!=JsonUtility.ToJson(front)||checkpoint!=PlayerPrefs.GetString(SaveKey))
+                throw new System.Exception("Profile isolation");
+            Debug.Log("PROFILE SHORTCUTS PASS");
             for(int i=1;i<=3;i++){page=i;yield return frame;Capture("front"+i);}page=0;
             Showcase(2);yield return frame;yield return frame;Capture("hangar");ClosePanel();
             options=true;yield return frame;Capture("options");ClosePanel();

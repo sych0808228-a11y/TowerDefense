@@ -17,7 +17,7 @@ namespace Relay
             if(Button(new Rect(312,85,243,54),"Кампания",page==1))page=1;
             if(Button(new Rect(568,85,243,54),"Исследования",page==2))page=2;
             if(Button(new Rect(824,85,243,54),"Вооружение",page==3))page=3;
-            Label(new Rect(1080,85,415,54),$"Очки   {front.Points}     /     Пройдено   {front.cleared}/21",20,Amber);
+            Label(new Rect(1080,85,415,54),God?"РЕЖИМ БОГА":$"Очки   {front.Points}     /     Пройдено   {front.cleared}/21",20,Amber);
             if(page==1)Route();
             if(page==2)Lab();
             if(page==3)Kit();
@@ -35,7 +35,7 @@ namespace Relay
                 Vector2 p=Node(i);
                 if(i!=6)for(int j=4;j<19;j++)
                     Round(Vector2.Lerp(p,Node(i+1),j/22f),2.6f,id<front.cleared?Cyan:Steel);
-                int color=id==mission?Amber:id<=front.cleared?Cyan:Steel;
+                int color=id==mission?Amber:front.CanPlay(id)?Cyan:Steel;
                 Round(p,40,color);Round(p,36,Dark);
                 Label(new Rect(p.x-40,p.y-40,80,80),(id+1).ToString("00"),25,color);
                 if(id<front.cleared)Label(new Rect(p.x-70,p.y+42,140,26),front.stars[id]>0?"ЗВЁЗДЫ   "+front.stars[id]+"/3":"ПРОЙДЕНО",14,Cyan);
@@ -46,12 +46,11 @@ namespace Relay
             Label(new Rect(142,601,830,85),Front.Brief[mission],22,0xc0d4db,true);
             Label(new Rect(142,707,876,54),Front.Rule(mission),20,Amber,true);
             Label(new Rect(1009,552,444,42),string.Join("    ",System.Array.ConvertAll(front.kit,t=>Operation.Names[t])),18,Cyan);
-            if(Button(new Rect(1025,613,411,58),"Изменить комплект"))page=3;
-            if(Button(new Rect(1025,690,411,70),mission<=front.cleared?"НАЧАТЬ МИССИЮ":"Сначала пройди миссию "+mission,true,mission<=front.cleared))Begin(mission/7,mission);
+            if(Button(new Rect(1025,655,411,70),front.CanPlay(mission)?"НАЧАТЬ МИССИЮ":"Сначала пройди миссию "+mission,true,front.CanPlay(mission)))Begin(mission/7,mission);
         }
         void Lab()
         {
-            Label(new Rect(102,164,1390,57),"За первую победу в миссии ты получаешь одно очко. Открывай технологии в каждой ветке сверху вниз.",20,Alloy);
+            Label(new Rect(102,164,1390,57),God?"Все технологии доступны до отключения режима бога.":"За первую победу в миссии ты получаешь одно очко. Открывай технологии в каждой ветке сверху вниз.",20,Alloy);
             for(int b=0;b<4;b++)
             {
                 float x=108+350*b;
@@ -87,8 +86,7 @@ namespace Relay
                     front.kit[slot]=i;front.Save();slot=(slot+1)%3;
                 }
             }
-            if(Button(new Rect(110,734,680,66),"Вернуться к карте",true))page=1;
-            if(Button(new Rect(807,734,680,66),"Выживание    /    "+Titles[mission/7]+"    /    "+front.records[mission/7]+" волн"))Begin(mission/7,Front.Count);
+            if(Button(new Rect(110,734,1377,66),"Выживание    /    "+Titles[mission/7]+"    /    "+front.records[mission/7]+" волн"))Begin(mission/7,Front.Count);
         }
     }
 }

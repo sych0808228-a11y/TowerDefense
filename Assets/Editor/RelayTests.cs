@@ -4,7 +4,7 @@ using Relay;
 public static class RelayTests
 {
     static void Check(bool good,string label){if(!good)throw new System.Exception(label);}
-    [MenuItem("Realm/Run relay tests")]
+    [MenuItem("Tower Defense/Run relay tests")]
     public static void Run()
     {
         for(int i=0;i<7;i++)
@@ -80,6 +80,11 @@ public static class RelayTests
         }
         var profile=new Front();
         Check(!profile.Learn(0)&&!profile.Win(1),"Locked");
+        var sandbox=profile.UnlockedCopy();
+        Check(sandbox.CanPlay(20)&&!profile.CanPlay(20)&&!sandbox.CanPlay(21),"Access isolation");
+        for(int i=0;i<12;i++)Check(sandbox.Has(i)&&!profile.Has(i),"Sandbox tech");
+        sandbox.kit[0]=7;
+        Check(profile.kit[0]==0&&new Operation(0,-1,sandbox).Build(0,7),"Sandbox loadout");
         int lost=0;
         for(int m=0;m<Front.Count;m++)
         {
@@ -177,7 +182,7 @@ public static class RelayTests
     }
     public static void Batch()
     {
-        try{Run();Realm.ProjectTests.Run();EditorApplication.Exit(0);}
+        try{Run();Debug.Log("RELAY PASS");EditorApplication.Exit(0);}
         catch(System.Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
     }
 }

@@ -10,12 +10,12 @@ namespace Relay
         readonly AudioClip[] calls=new AudioClip[7];
         void Call(int code)
         {
-            if(host.Muted||silentRadio||!calls[code])return;
+            if(Muted||silentRadio||!calls[code])return;
             radio.clip=calls[code];radio.Play();
         }
         void Communication()
         {
-            radio.mute=host.Muted||silentRadio||paused;
+            radio.mute=Muted||silentRadio||paused;
             if(menu)return;
             if(op.stage==Stage.Won||op.stage==Stage.Lost)
             {
@@ -70,7 +70,7 @@ namespace Relay
             {
                 platform=Group(Vector3.up*50);
                 Part(Vector3.zero,40,.25f,40,Dark,platform);
-                for(int j=0;j<4;j++)Part(Vector3.up*(.2f+.21f*j),6-j*.32f,.22f,6-j*.32f,j==2?Cyan:Steel,platform,true,j==2);
+                for(int j=0;j<4;j++)Part(Vector3.up*(.2f+.21f*j),6-j*.32f,.22f,6-j*.32f,j==2?0xa48962:Steel,platform,true,false);
                 for(int i=-5;i<=5;i++)
                 {
                     Hull(new Vector3(i*1.52f,2,5),1.45f,6,.63f,Steel,platform);
@@ -93,27 +93,16 @@ namespace Relay
             }
             else
             {
-                cam.orthographicSize=Mathf.Max(6,10/cam.aspect);
+                cam.orthographicSize=Mathf.Max(4.3f,7.8f/cam.aspect);
                 cam.transform.rotation=Quaternion.Euler(32,-37+(reduceMotion?0:3*Mathf.Sin(Time.unscaledTime*.16f)),0);
-                cam.transform.position=new Vector3(8,0,0)-cam.transform.forward*40;
+                cam.transform.position=new Vector3(-1,0,0)-cam.transform.forward*40;
                 if(!patrol)
                 {
                     patrol=Group(Vector3.zero);Tank(patrol,2);
-                    patrol.localScale=Vector3.one*1.3f;
+                    patrol.localScale=Vector3.one*2.35f;
                 }
-                float t=reduceMotion?.48f:Mathf.Repeat(Time.unscaledTime*.074f,1);
-                var path=op.roads[0];
-                float d=t*26;
-                for(int j=1;j<path.Length;j++)
-                {
-                    var delta=path[j]-path[j-1];
-                    if(d<delta.magnitude)
-                    {
-                        patrol.position=path[j-1]+delta.normalized*d;
-                        patrol.forward=delta.normalized;break;
-                    }
-                    d-=delta.magnitude;
-                }
+                patrol.position=cam.transform.position+cam.transform.forward*40+cam.transform.right*(cam.orthographicSize*cam.aspect*.34f)-Vector3.up*1.2f;
+                patrol.rotation=Quaternion.Euler(0,123+(reduceMotion?0:5*Mathf.Sin(Time.unscaledTime*.24f)),0);
             }
         }
         void ClosePanel()
@@ -142,7 +131,7 @@ namespace Relay
             Dim();
             Panel(new Rect(430,90,740,720),0x071723,.97f);
             Label(new Rect(475,116,650,80),"НАСТРОЙКИ",35,Cyan);
-            if(Button(new Rect(480,224,310,64),host.Muted?"Включить звук":"Выключить звук"))host.ToggleAudio();
+            if(Button(new Rect(480,224,310,64),Muted?"Включить звук":"Выключить звук"))ToggleAudio();
             if(Button(new Rect(810,224,310,64),Screen.fullScreen?"В окно   F11":"На весь экран   F11"))Screen.fullScreen=!Screen.fullScreen;
             Label(new Rect(482,314,620,48),"Музыка    "+Mathf.RoundToInt(musicLevel*100)+"%",20,Alloy,true);
             float value=GUI.HorizontalSlider(new Rect(485,383,630,31),musicLevel,0,1);

@@ -15,7 +15,7 @@ namespace Relay
         int shownWave;
         void SavePosition()
         {
-            if(testing||menu||op.stage!=Stage.Ready)return;
+            if(testing||God||menu||op.stage!=Stage.Ready)return;
             PlayerPrefs.SetString(SaveKey,op.SaveReady());PlayerPrefs.Save();
         }
         void LaunchWave()
@@ -39,33 +39,42 @@ namespace Relay
             Dim();
             Panel(new Rect(68,52,1464,796),0x071720,.97f);
             if(Button(new Rect(104,88,180,56),"В меню"))page=0;
-            if(Button(new Rect(302,88,325,56),"Новые карты",page==4))page=4;
-            if(Button(new Rect(645,88,390,56),"Справочник противника",page==5))page=5;
-            if(Button(new Rect(1053,88,440,56),"Достижения",page==6))page=6;
             if(page==4)
             {
-                for(int i=0;i<6;i++)
+                Label(new Rect(330,88,750,56),"БЫСТРЫЙ БОЙ    /    8 ВОЛН",24,Amber,true);
+                Label(new Rect(1100,88,390,56),God?"РЕЖИМ БОГА":"Выбери карту",19,Alloy);
+                for(int i=0;i<9;i++)
                 {
-                    float x=105+i%3*469,y=180+i/3*323;
-                    var field=atlas[i]??=new Operation(i%3,-1,null,i);
-                    Panel(new Rect(x,y,448,301),0x142935);
-                    Label(new Rect(x+18,y+12,410,40),Places[i],26,0xffffff,true);
-                    Label(new Rect(x+18,y+53,410,29),Climate[i],17,Alloy,true);
-                    foreach(var road in field.roads)
-                        for(int k=1;k<road.Length;k++)
-                        {
-                            int steps=Mathf.CeilToInt((road[k]-road[k-1]).magnitude*5);
-                            for(int j=0;j<steps;j++)
+                    float x=105+i%3*469,y=172+i/3*217;
+                    int map=i-3;
+                    var field=map<0?previews[i]:(atlas[map]??=new Operation(i%3,-1,null,map));
+                    int stars=front.stars[Front.Count+i];
+                    var rect=new Rect(x,y,448,199);
+                    bool hot=rect.Contains(cursor);
+                    Panel(rect,hot?0x494b42:0x30332e);
+                    Panel(new Rect(x,y,448,3),hot?Amber:Steel);
+                    Label(new Rect(x+20,y+12,410,40),map<0?Titles[i]:Places[map].ToUpper(),21,0xffffff,true);
+                    string note=map>=0?Climate[map]:i==0?"Базовый сектор":i==1?"Промышленная зона":"Снежный перевал";
+                    Label(new Rect(x+20,y+50,410,29),note,16,Alloy,true);
+                    if(Event.current.type==EventType.Repaint)
+                        foreach(var road in field.roads)
+                            for(int k=1;k<road.Length;k++)
                             {
-                                var p=Vector3.Lerp(road[k-1],road[k],j/(float)steps);
-                                Round(new Vector2(x+216+p.x*12,y+151-p.z*10),2.7f,i%2==0?Cyan:Amber);
+                                int steps=Mathf.CeilToInt((road[k]-road[k-1]).magnitude*5);
+                                for(int j=0;j<steps;j++)
+                                {
+                                    var p=Vector3.Lerp(road[k-1],road[k],j/(float)steps);
+                                    Round(new Vector2(x+156+p.x*9,y+134-p.z*7),2.1f,hot?Amber:0xafa68f);
+                                }
                             }
-                        }
-                    int stars=front.stars[Front.Count+3+i];
-                    if(Button(new Rect(x+18,y+226,412,57),stars>0?$"Повторить    /    Звёзды   {stars} из 3":"Развернуть оборону",i==0))
-                    {Begin(i%3,-1,i);return;}
+                    Label(new Rect(x+296,y+102,145,60),hot?"Начать  >":stars>0?$"{stars} из 3":"—",18,hot?Amber:Alloy);
+                    if(GUI.Button(rect,GUIContent.none,GUIStyle.none)){Tone(0);Begin(i%3,-1,map<0?-1:map);return;}
                 }
+                return;
             }
+            if(Button(new Rect(302,88,375,56),"Противники",page==5))page=5;
+            if(Button(new Rect(695,88,390,56),"Достижения",page==6))page=6;
+            if(Button(new Rect(1103,88,390,56),"Ангар")){Showcase(0);return;}
             if(page==5)
             {
                 string[] names={"Патруль","Разведчики","Бронетанк","Ремонтник","Дрон"};

@@ -62,7 +62,7 @@ namespace Relay
         }
         void Detonate(Vector3 p,bool breach)
         {
-            if(!host.Muted&&Time.unscaledTime-lastBang>.085f)
+            if(!Muted&&Time.unscaledTime-lastBang>.085f)
             {
                 effects.PlayOneShot(detonation,.58f);lastBang=Time.unscaledTime;
             }
@@ -81,16 +81,16 @@ namespace Relay
         {
             Communication();
             if(!soundtrack.isPlaying)soundtrack.Play();
-            soundtrack.mute=host.Muted;
+            soundtrack.mute=Muted;
             soundtrack.volume=musicLevel*(paused?.24f:op.stage==Stage.Running?1:.54f);
             soundtrack.pitch=Mathf.MoveTowards(soundtrack.pitch,op.stage==Stage.Running&&op.Boss(op.wave)?1.18f:1,dt*.22f);
             if(!drums.isPlaying)drums.Play();
-            drums.mute=host.Muted;
+            drums.mute=Muted;
             drums.pitch=soundtrack.pitch;
             float intensity=paused||menu||op.stage!=Stage.Running?0:op.Boss(op.wave)?1:Mathf.Min(.85f,.22f+op.units.Count*.08f);
             drums.volume=Mathf.MoveTowards(drums.volume,musicLevel*intensity,dt*.35f);
             if(!effects.isPlaying)effects.Play();
-            effects.mute=host.Muted;
+            effects.mute=Muted;
             effects.volume=paused?0:menu?.11f:Mathf.Min(.49f,.12f+op.units.Count*.032f);
             if(paused)return;
             DistrictTick(dt);

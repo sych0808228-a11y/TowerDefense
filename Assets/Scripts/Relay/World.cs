@@ -161,7 +161,7 @@ namespace Relay
                 else if(k==3)PuffAt(b,Vector3.up*1.6f,1.3f,.54f,0xff6515);
                 else if(k==1)Scatter(b,Cyan,16);
                 else Destroy(Beam(a,b,k==2?.048f:.023f,.025f,colors[k],true).gameObject,.065f);
-                if(!host.Muted)effects.PlayOneShot(cannon,.37f);
+                if(!Muted)effects.PlayOneShot(cannon,.37f);
             };
             op.Burst=(p,hit)=>{Impact(p);if(hit)Tone(3);Scatter(p,Amber,9);Detonate(p,hit);};
         }

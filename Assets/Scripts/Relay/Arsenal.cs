@@ -8,7 +8,7 @@ namespace Relay
         float saleUntil;
         void Round(Vector2 p,float r,int rgb,float opacity=1)
         {
-            GUI.DrawTexture(new Rect(p.x-r,p.y-r,2*r,2*r),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,C(rgb,opacity),0,r);
+            GUI.DrawTexture(new Rect(p.x-r,p.y-r,2*r,2*r),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,C(Ink(rgb),opacity),0,r);
         }
         void Glyph(Vector2 p,int type,int ink)
         {
