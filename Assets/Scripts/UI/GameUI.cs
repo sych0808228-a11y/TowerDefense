@@ -45,6 +45,8 @@ namespace Realm
         void Awake()
         {
             game=GetComponent<GameManager>();
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-realmSmoke")<0)
+                gameObject.AddComponent<Relay.Command>();
             cover=Resources.Load<Texture2D>("UI/menu-background");
             mission=game.Unlocked;
             smoke=System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-realmSmoke")>=0;
@@ -270,7 +272,8 @@ namespace Realm
                 if(Button(new Rect(525,514,265,54),"Карта похода"))atlas=true;
                 if(Button(new Rect(810,514,265,54),"Как играть"))help=true;
                 Preferences(588);
-                if(Button(new Rect(525,662,550,54),"Выйти из игры"))Application.Quit();
+                if(Button(new Rect(525,662,265,54),"Режим «Рубеж»"))GetComponent<Relay.Command>().Open();
+                if(Button(new Rect(810,662,265,54),"Выйти из игры"))Application.Quit();
                 GUI.enabled=true;
                 if(help)
                 {

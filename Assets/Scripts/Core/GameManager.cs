@@ -46,7 +46,7 @@ namespace Realm
             PlayerPrefs.Save();
             Play(0);
         }
-        void Play(int i)
+        public void Play(int i)
         {
             if(Muted||i==2&&Time.unscaledTime-lastShot<.12f)return;
             if(i==2)lastShot=Time.unscaledTime;
