@@ -182,6 +182,18 @@ namespace Relay
             left--;
             timer+=(wave<3?.88f:.64f)*(mission>=14?.90f:1);
         }
+        public Contact Priority {get; private set;}
+        public void Mark(Contact enemy)
+        {
+            Priority=stage==Stage.Running&&enemy!=null&&enemy.hp>0&&units.Contains(enemy)?enemy:null;
+        }
+        public int BossLane(int round)=>Boss(round)?Lane(round,1):-1;
+        public bool CanAim(int site,Contact enemy)
+        {
+            var gun=guns[site];
+            return gun!=null&&gun.type!=7&&enemy.hp>0&&(gun.type!=3||!enemy.airborne)
+                &&(ports[site]-enemy.pos).sqrMagnitude<=gun.Range*gun.Range;
+        }
         void Fire(int i,float dt)
         {
             var g=guns[i];
@@ -197,8 +209,12 @@ namespace Relay
             Contact target=null;
             float range=g.Range;
             foreach(var e in units)
-                if(e.hp>0&&(g.type!=3||!e.airborne)&&(ports[i]-e.pos).sqrMagnitude<=range*range&&(target==null||
-                    (g.type==5&&e.airborne!=target.airborne?e.airborne:g.type==2?e.hp>target.hp:e.distance>target.distance)))target=e;
+            {
+                if(!CanAim(i,e))continue;
+                if(e==Priority){target=e;break;}
+                if(target==null||(g.type==5&&e.airborne!=target.airborne?e.airborne:
+                    g.type==2?e.hp>target.hp:e.distance>target.distance))target=e;
+            }
             if(target==null)return;
             var delta=target.pos-ports[i];
             g.aim=delta.normalized;
@@ -300,6 +316,7 @@ namespace Relay
                     Burst?.Invoke(e.pos,true);
                 }
                 else continue;
+                if(Priority==e)Priority=null;
                 units.RemoveAt(i);
                 if(integrity==0){stage=Stage.Lost;return;}
             }

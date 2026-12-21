@@ -72,7 +72,7 @@ namespace Relay
                 int type=HoverGun();
                 string title=op.Full&&selected>=0?"Лимит в шесть башен":selected<0?(op.Endless?"ВЫЖИВАНИЕ":op.mission>=0?Front.Names[op.mission]:Titles[op.sector])+"    /    "+(op.stage==Stage.Ready?"ПОДГОТОВКА":"ОБОРОНА"):
                     type<0?"УСТАНОВИТЬ ОРУДИЕ   [1–3]":Operation.Names[type]+"   /   "+Operation.Price[type]+" кр.";
-                string note=selected<0?"Нажми на + для постройки. Усиление фланга ослабляет другой.":type<0?"Наведи на орудие для просмотра радиуса. ПКМ отменяет выбор.":Role[type];
+                string note=selected<0?Orders():type<0?"Наведи на орудие для просмотра радиуса. ПКМ отменяет выбор.":Role[type];
                 Label(new Rect(38,795,665,38),title,21,Cyan,true);
                 Label(new Rect(38,833,669,40),note,17,0xc0d1d8,true);
             }

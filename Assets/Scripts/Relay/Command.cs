@@ -204,9 +204,10 @@ namespace Relay
         }
         void Hud()
         {
+            if(op.stage==Stage.Ready)Approach();
             foreach(var e in op.units)
             {
-                if(e.hp>=e.max&&e.kind!=3)continue;
+                if(e.hp>=e.max&&e.kind!=3&&e!=op.Priority)continue;
                 var p=Project(e.pos+Vector3.up*(e.kind==3?1.95f:e.airborne?1.95f:e.kind==1?.68f:1.26f));
                 float w=e.kind==3?78:39;
                 Panel(new Rect(p.x-w/2,p.y,w,6),Dark);
@@ -217,7 +218,7 @@ namespace Relay
                 Panel(new Rect(591,93,418,38),Dark,.95f);
                 Label(new Rect(591,93,418,38),"ТАНК УСКОРИЛСЯ   /   +65%",18,Amber);
             }
-            if(Event.current.type==EventType.MouseDown&&Event.current.button==1){selected=sale=-1;Event.current.Use();}
+            if(Event.current.type==EventType.MouseDown&&Event.current.button==1){if(selected<0)op.Mark(null);selected=sale=-1;Event.current.Use();}
             int hover=HoverGun();
             bool choosing=selected>=0&&op.guns[selected]==null;
             for(int i=0;i<10;i++)
@@ -252,6 +253,7 @@ namespace Relay
                 }
             }
             if(choosing)Wheel();
+            else if(op.stage==Stage.Running)Targeting();
             Panel(new Rect(16,6,1568,73),0x091823,.93f);
             Label(new Rect(24,12,212,61),$"РЕАКТОР   {op.integrity}/12",21,op.integrity<5?Red:Cyan);
             Label(new Rect(240,12,155,61),op.credits+" кр.",23,Amber);
@@ -305,10 +307,12 @@ namespace Relay
             op.Build(0,0);Mount(0);op.Build(6,1);Mount(6);
             op.wave=3;op.Launch();
             for(int i=0;i<675;i++){op.Tick(1f/60);StepDebris(1f/60);if(i%4==0)Weather(4f/60);}
+            op.Mark(op.units.Find(e=>e.kind==3));
             Sync();yield return frame;Capture("assault");
             for(int s=1;s<=2;s++)
             {
-                Begin(s);selected=2;
+                Begin(s);
+                if(s==1)op.wave=3;else selected=2;
                 for(int f=0;f<18;f++)yield return frame;
                 Capture(s==1?"forge":"snow");
             }

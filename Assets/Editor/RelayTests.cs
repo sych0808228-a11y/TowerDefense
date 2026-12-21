@@ -12,6 +12,25 @@ public static class RelayTests
             var call=Resources.Load<AudioClip>("Radio/"+i);
             Check(call!=null&&call.length>1,"Radio "+i);
         }
+        var fire=new Operation(0){stage=Stage.Running};
+        fire.Build(0,0);
+        var lead=new Contact{hp=100,pos=fire.ports[0],distance=8};
+        var rear=new Contact{hp=100,pos=fire.ports[0],distance=6};
+        fire.units.Add(lead);fire.units.Add(rear);
+        fire.Mark(rear);
+        fire.Tick(1f/60);
+        Check(rear.hp==91&&lead.hp==100,"Priority overrides lead");
+        fire.guns[0].delay=0;
+        lead.pos=fire.ports[0];rear.pos=Vector3.one*40;
+        fire.Tick(1f/60);
+        Check(lead.hp==91&&rear.hp==91,"Fallback outside range");
+        rear.airborne=true;rear.pos=fire.ports[0];fire.guns[0].type=3;
+        Check(!fire.CanAim(0,rear),"Flame ignores marked drone");
+        rear.hp=0;fire.Tick(1f/60);
+        Check(fire.Priority==null,"Clear destroyed mark");
+        fire.Mark(lead);lead.distance=100;
+        fire.Tick(1f/60);
+        Check(fire.Priority==null&&fire.integrity==11,"Clear escaped mark");
         var profile=new Front();
         Check(!profile.Learn(0)&&!profile.Win(1),"Locked");
         int lost=0;
@@ -34,6 +53,7 @@ public static class RelayTests
                     foreach(int i in priority)sim.Upgrade(i,i==8||i==9?2:1);
                     sim.Launch();
                 }
+                foreach(var unit in sim.units)if(unit.kind==3)Check(unit.lane==sim.BossLane(sim.wave),"Boss forecast");
                 if(sim.units.Exists(u=>u.enraged)&&sim.blackout<=0)sim.Power(true);
                 if(sim.units.Count>5||sim.left==0)sim.Power(false);
                 sim.Tick(1f/60);
