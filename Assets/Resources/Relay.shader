@@ -12,6 +12,7 @@ CGPROGRAM
 #include "AutoLight.cginc"
 float4 _Color;
 float _Glow,_Surface;
+float _RelayNight;
 struct v2f {float4 pos:SV_POSITION; float3 n:TEXCOORD0; float3 world:TEXCOORD1; float2 uv:TEXCOORD3; SHADOW_COORDS(2)};
 v2f vert(appdata_base v) {
  v2f o; o.pos=UnityObjectToClipPos(v.vertex);
@@ -78,6 +79,15 @@ fixed4 frag(v2f i):SV_Target {
  rgb+=float3(.4,.055,.012)*exp(-length(float2(p.x+12.3,abs(p.y)-4))*1.3);
  float2 core=p-float2(12,0);
  rgb+=float3(.015,.25,.32)*exp(-dot(core,core)*.19);
+ if(_RelayNight>.5){
+   float2 delta=float2(p.x+12,abs(p.y)-4);
+   float angle=.38*sin(_Time.y*.76+sign(p.y));
+   float width=abs(delta.y-angle*delta.x);
+   float beam=(1-smoothstep(.04,.44,width/max(.01,delta.x)))*saturate(delta.x)*saturate(1-delta.x/17);
+   float light=exp(-dot(lamp,lamp)*.46)+exp(-dot(core,core)*.089);
+   rgb*=float3(.36,.52,.78)+light*.52+beam*.67;
+   rgb+=float3(.09,.15,.19)*beam;
+ }
  rgb=lerp(rgb,_Color.rgb,_Glow);
  float2 uv=i.pos.xy/_ScreenParams.xy-.5;
  rgb*=1-.68*dot(uv,uv);

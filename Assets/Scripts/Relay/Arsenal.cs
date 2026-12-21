@@ -3,7 +3,7 @@ namespace Relay
 {
     public sealed partial class Command
     {
-        static readonly string[] Role={"Беглый огонь по передним целям","Замедление группы и +35% к урону союзных орудий","Тяжёлый выстрел по самой прочной цели"};
+        static readonly string[] Role={"Беглый огонь по передним целям","Замедление группы и +35% к урону союзных орудий","Тяжёлый выстрел по самой прочной цели","Поджигает наземные цели в секторе","Взрыв по группе без замедления","Приоритет дронов, усиленный урон по воздуху","Частые точные импульсы по одной цели","Ускоряет соседей, +1 прочности после волны"};
         int sale=-1;
         float saleUntil;
         void Round(Vector2 p,float r,int rgb,float opacity=1)
@@ -29,17 +29,18 @@ namespace Relay
         Vector2 Choice(int i)
         {
             var p=Project(op.ports[selected]+Vector3.up*.35f);
-            return p+new Vector2(114*(i-1),i==1?-108:26);
+            p.x=Mathf.Clamp(p.x,172,1428);
+            return p+new Vector2(114*(i-1),i==1?(p.y<250?108:-108):(p.y<250?-18:18));
         }
         int HoverGun()
         {
             if(selected<0||op.guns[selected]!=null)return -1;
-            for(int i=0;i<3;i++)if(Vector2.Distance(Choice(i),cursor)<53)return i;
+            for(int i=0;i<3;i++)if(Vector2.Distance(Choice(i),cursor)<53)return op.kit[i];
             return -1;
         }
         void Buy(int i)
         {
-            if(selected>=0&&op.Build(selected,i))
+            if(selected>=0&&op.Build(selected,op.kit[i]))
             {
                 Mount(selected);selected=-1;Tone(0);
             }
@@ -50,14 +51,15 @@ namespace Relay
             for(int i=0;i<3;i++)
             {
                 var p=Choice(i);
-                bool ok=op.credits>=Operation.Price[i];
-                int ink=ok?colors[i]:0x82919c;
+                int type=op.kit[i];
+                bool ok=!op.Full&&op.credits>=Operation.Price[type];
+                int ink=ok?colors[type]:0x82919c;
                 Round(p,54,0x07121b,.89f);
                 Round(p,50,ink);
-                Round(p,hover==i?46:48,Dark);
-                Glyph(p+new Vector2(0,-20),i,ink);
-                Label(new Rect(p.x-50,p.y-2,100,21),Operation.Names[i],14,ink);
-                Label(new Rect(p.x-50,p.y+17,100,23),Operation.Price[i]+" кр.",16,ok?0xffffff:Alloy);
+                Round(p,hover==type?46:48,Dark);
+                Glyph(p+new Vector2(0,-20),type,ink);
+                Label(new Rect(p.x-50,p.y-2,100,21),Operation.Names[type],14,ink);
+                Label(new Rect(p.x-50,p.y+17,100,23),Operation.Price[type]+" кр.",16,ok?0xffffff:Alloy);
                 if(GUI.Button(new Rect(p.x-48,p.y-48,96,96),GUIContent.none,GUIStyle.none)&&ok){Buy(i);return;}
             }
         }
@@ -68,7 +70,7 @@ namespace Relay
             if(g==null)
             {
                 int type=HoverGun();
-                string title=selected<0?Titles[op.sector]+"    /    "+(op.stage==Stage.Ready?"ПОДГОТОВКА":"ОБОРОНА"):
+                string title=op.Full&&selected>=0?"Лимит в шесть башен":selected<0?(op.Endless?"ВЫЖИВАНИЕ":op.mission>=0?Front.Names[op.mission]:Titles[op.sector])+"    /    "+(op.stage==Stage.Ready?"ПОДГОТОВКА":"ОБОРОНА"):
                     type<0?"УСТАНОВИТЬ ОРУДИЕ   [1–3]":Operation.Names[type]+"   /   "+Operation.Price[type]+" кр.";
                 string note=selected<0?"Нажми на + для постройки. Усиление фланга ослабляет другой.":type<0?"Наведи на орудие для просмотра радиуса. ПКМ отменяет выбор.":Role[type];
                 Label(new Rect(38,795,665,38),title,21,Cyan,true);
@@ -78,7 +80,12 @@ namespace Relay
             {
                 Label(new Rect(23,798,220,75),Operation.Names[g.type]+"   /   "+g.tier+"\nРадиус  "+g.Range.ToString("0.0"),18,Cyan);
                 int cost=g.tier*Operation.Price[g.type];
-                if(Button(new Rect(250,803,238,64),g.tier==3?"Максимум":"Улучшить   "+cost,true,g.tier<3&&op.credits>=cost)&&op.Upgrade(selected))Mount(selected);
+                if(g.tier==2&&op.mission>=0)
+                {
+                    if(Button(new Rect(250,794,238,37),(g.type==7?"Поддержка +12%":"Темп +25%")+"   "+cost,true,op.credits>=cost,16)&&op.Upgrade(selected,1))Mount(selected);
+                    if(Button(new Rect(250,839,238,37),"Радиус +1,4   "+cost,false,op.credits>=cost,16)&&op.Upgrade(selected,2))Mount(selected);
+                }
+                else if(Button(new Rect(250,803,238,64),g.tier==3?(g.spec==1?"Усиление":g.spec==2?"Дальность":"Максимум"):"Улучшить   "+cost,true,g.tier<3&&op.credits>=cost)&&op.Upgrade(selected))Mount(selected);
                 bool asking=sale==selected&&Time.unscaledTime<saleUntil;
                 if(Button(new Rect(501,803,210,64),asking?"Подтвердить":"Продать   +"+g.spent*3/4))
                 {

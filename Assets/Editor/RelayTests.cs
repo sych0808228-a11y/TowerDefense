@@ -12,6 +12,55 @@ public static class RelayTests
             var call=Resources.Load<AudioClip>("Radio/"+i);
             Check(call!=null&&call.length>1,"Radio "+i);
         }
+        var profile=new Front();
+        Check(!profile.Learn(0)&&!profile.Win(1),"Locked");
+        int lost=0;
+        for(int m=0;m<Front.Count;m++)
+        {
+            var sim=new Operation(m/7,m,new Front());
+            for(int i=0;i<10;i++)
+            {
+                foreach(var path in sim.roads)foreach(var p in path)
+                    Check((p-sim.ports[i]).magnitude>1.12f,$"Route {m} site {i}");
+                for(int j=0;j<i;j++)Check((sim.ports[i]-sim.ports[j]).magnitude>1.86f,$"Spacing {m} {i} {j}");
+            }
+            int[] priority={8,9,2,6,0,4,3,7,1,5};
+            int[] plan={2,0,1,1,0,0,2,2,0,0};
+            for(int step=0;step<80000&&sim.Active;step++)
+            {
+                if(sim.stage==Stage.Ready)
+                {
+                    for(int i=0;i<10;i++)sim.Build(priority[i],plan[i]);
+                    foreach(int i in priority)sim.Upgrade(i,i==8||i==9?2:1);
+                    sim.Launch();
+                }
+                if(sim.units.Exists(u=>u.enraged)&&sim.blackout<=0)sim.Power(true);
+                if(sim.units.Count>5||sim.left==0)sim.Power(false);
+                sim.Tick(1f/60);
+            }
+            Debug.Log($"FRONT {m+1} {sim.stage} hp={sim.integrity}");
+            if(sim.stage!=Stage.Won||sim.wave!=sim.Limit)lost++;
+            Check(profile.Win(m)&&!profile.Win(m),"First victory");
+        }
+        Check(lost==0,"Failed missions "+lost);
+        Check(!profile.Learn(1),"Prerequisite");
+        for(int j=0;j<12;j++)Check(profile.Learn(j)&&!profile.Learn(j),"Research");
+        Check(profile.Points==1,"Balance");
+        for(int type=3;type<8;type++)
+        {
+            profile.kit[0]=type;
+            var sim=new Operation(0,0,profile);
+            Check(profile.Available(type)&&sim.Build(0,type),"Loadout");
+            sim.wave=2;sim.Launch();
+            for(int frame=0;frame<900;frame++)sim.Tick(1f/60);
+            if(type!=7)Check(sim.kills>0,"Kills "+type);
+        }
+        var copy=JsonUtility.FromJson<Front>(JsonUtility.ToJson(profile));
+        Check(copy.cleared==21&&copy.Points==1&&copy.kit[0]==7,"Progress round trip");
+        var survival=new Operation(1,Front.Count,new Front());
+        Check(survival.Endless&&survival.Limit>100,"Endless");
+        survival.wave=8;survival.Launch();
+        Check(survival.wave==9&&survival.stage==Stage.Running,"Ninth wave");
         for(int s=0;s<3;s++)
         {
             var b=new Operation(s);

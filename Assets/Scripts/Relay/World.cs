@@ -11,7 +11,7 @@ namespace Relay
         readonly Dictionary<Contact,Transform> bots=new Dictionary<Contact,Transform>();
         readonly Transform[] heads=new Transform[10];
         const int Steel=0x465964,Dark=0x14202b,Alloy=0x94a9ae,Amber=0xffac42,Cyan=0x47e8db,Red=0xff533a;
-        static readonly int[] colors={Amber,Cyan,0xc0adff};
+        static readonly int[] colors={Amber,Cyan,0xc0adff,0xff7048,0xffca74,0x88ceff,0xf785cd,0x80e49d};
         static Color C(int rgb,float alpha=1)=>new Color((rgb>>16&255)/255f,(rgb>>8&255)/255f,(rgb&255)/255f,alpha);
         Material Paint(int rgb,bool glow=false)
         {
@@ -75,6 +75,7 @@ namespace Relay
         readonly List<Mesh> meshes=new List<Mesh>();
         void Terrain()
         {
+            Shader.SetGlobalFloat("_RelayNight",op.mission>=0&&op.Rule==2?1:0);
             if(scene)Destroy(scene.gameObject);
             foreach(var mesh in meshes)Destroy(mesh);
             meshes.Clear();
@@ -154,7 +155,9 @@ namespace Relay
             debris.Clear();
             shells.Clear();
             op.Shot=(a,b,k)=>{
-                if(k==1)Scatter(b,Cyan,16);
+                if(k==4)Scatter(b,Amber,18);
+                else if(k==3)PuffAt(b,Vector3.up*1.6f,1.3f,.54f,0xff6515);
+                else if(k==1)Scatter(b,Cyan,16);
                 else Destroy(Beam(a,b,k==2?.048f:.023f,.025f,colors[k],true).gameObject,.065f);
                 if(!host.Muted)effects.PlayOneShot(cannon,.37f);
             };
@@ -181,7 +184,29 @@ namespace Relay
                     Part(new Vector3(sign*.76f,1.53f,-.5f+.55f*(j-1)),.24f,.08f,.24f,c,t,true,true);
                 }
             }
-            if(gun.type==1)
+            if(gun.type==7)
+            {
+                Part(Vector3.up*1.62f,.34f,.13f,1.16f,c,t,false,true);
+                Part(Vector3.up*1.62f,1.16f,.13f,.34f,c,t,false,true);
+            }
+            else if(gun.type==4||gun.type==5)
+            {
+                for(int j=-1;j<=1;j++)
+                {
+                    Vector3 a=new Vector3(j*.42f,1.47f,-.58f);
+                    Vector3 b=a+new Vector3(0,gun.type==5?1:.52f,1.29f);
+                    Pipe(a,b,.36f,Dark,t);
+                    Pipe(b,b+new Vector3(0,.05f,.06f),.27f,c,t);
+                }
+            }
+            else if(gun.type==6||gun.type==3)
+            {
+                Part(Vector3.up*1.59f,.86f,.45f,.86f,Dark,t,true);
+                Pipe(Vector3.up*1.6f,new Vector3(0,1.6f,1.54f),.43f,Steel,t);
+                Pipe(new Vector3(0,1.6f,1.32f),new Vector3(0,1.6f,1.64f),.46f,c,t);
+                if(gun.type==6)Part(Vector3.up*1.88f,.64f,.1f,.64f,c,t,true,true);
+            }
+            else if(gun.type==1)
             {
                 Part(Vector3.up*1.6f,.74f,.85f,.74f,Cyan,t,true,true);
                 Part(Vector3.up*2.02f,.95f,.16f,.95f,Dark,t,true);
@@ -234,6 +259,11 @@ namespace Relay
                         }
                     }
                     else Tank(t,e.kind);
+                    if(e.medic)
+                    {
+                        Part(Vector3.up*1.14f,.22f,.13f,.87f,Cyan,t,false,true);
+                        Part(Vector3.up*1.14f,.87f,.13f,.22f,Cyan,t,false,true);
+                    }
                     if(e.kind==1)t.localScale=Vector3.one*.36f;
                 }
                 if(e.kind==3)
@@ -251,7 +281,7 @@ namespace Relay
                 Vector3 dir=e.pos-t.position;dir.y=0;
                 if(dir.sqrMagnitude>.000001f)t.forward=dir;
                 t.position=e.pos+(e.airborne?Vector3.up*(1.38f+.1f*Mathf.Sin(6*Time.time+e.distance)):Vector3.zero);
-                t.GetChild(0).GetComponent<Renderer>().sharedMaterial=Paint(e.flash>0?0xffffff:e.slow>0?Cyan:e.kind==3?0xaca288:e.kind==2?0x766c56:0x885742);
+                t.GetChild(0).GetComponent<Renderer>().sharedMaterial=Paint(e.flash>0?0xffffff:e.slow>0?Cyan:e.enraged?Red:e.kind==3?0xaca288:e.kind==2?0x766c56:0x885742);
             }
             for(int i=0;i<10;i++)if(heads[i])
             {

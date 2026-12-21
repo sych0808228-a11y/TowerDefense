@@ -25,7 +25,7 @@ namespace Relay
             else if(op.wave>announced)
             {
                 announced=op.wave;
-                Call(op.wave%4==0?3:op.wave>2?2:op.Lane(op.wave,0));
+                Call(op.Boss(op.wave)?3:op.wave>2?2:op.Lane(op.wave,0));
             }
         }
         int model;
