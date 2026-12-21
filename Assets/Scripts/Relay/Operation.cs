@@ -7,13 +7,14 @@ namespace Relay
     public sealed class Contact
     {
         public int lane, kind;
+        public float offset;
         public float distance, hp, max, slow, flash;
         public Vector3 pos;
     }
     public sealed class Battery
     {
         public int type, tier=1, spent;
-        public float delay;
+        public float delay,recoil;
         public Vector3 aim=Vector3.forward;
         public float Range=>Operation.Range(type,tier);
     }
@@ -26,6 +27,13 @@ namespace Relay
         public readonly Vector3[] ports=new Vector3[10];
         public readonly Battery[] guns=new Battery[10];
         public readonly List<Contact> units=new List<Contact>();
+        public sealed class Shell
+        {
+            public Contact target;
+            public Vector3 start,position;
+            public float duration,age,power;
+        }
+        public readonly List<Shell> shells=new List<Shell>();
         public System.Action<Vector3,Vector3,int> Shot;
         public System.Action<Vector3,bool> Burst;
         public Stage stage;
@@ -101,12 +109,23 @@ namespace Relay
             return true;
         }
         public int Lane(int n,int index)=>n==1?sector%2:n==2?1-sector%2:(index+n+sector)%2;
+        public static int Vehicles(int round,int groups)
+        {
+            int total=groups;
+            if(round>=2)for(int n=3;n<=groups;n+=3)
+                if(round<3||n%4!=0)total+=2;
+            return total;
+        }
         void Spawn()
         {
             int lane=Lane(wave,left);
             int kind=wave%4==0&&left==1?3:wave>=3&&left%4==0?2:wave>=2&&left%3==0?1:0;
             float hp=(kind==3?720:kind==2?115:kind==1?31:47)*(1+.17f*(wave-1)+sector*.13f);
-            units.Add(new Contact{lane=lane,kind=kind,pos=roads[lane][0],hp=hp,max=hp});
+            int squad=kind==1?3:1;
+            hp/=squad;
+            for(int j=0;j<squad;j++)
+                units.Add(new Contact{lane=lane,kind=kind,pos=roads[lane][0],hp=hp,max=hp,
+                    offset=j==0?0:j==1?.46f:-.46f,distance=j==0?.62f:0});
             left--;
             timer+=wave<3?.88f:.64f;
         }
@@ -115,6 +134,7 @@ namespace Relay
             var g=guns[i];
             if(g==null)return;
             float speed=grid==0||i>=8?1:(i/4+1==grid?1.55f:.6f);
+            g.recoil=Mathf.Max(0,g.recoil-dt*5);
             g.delay-=dt*speed*(boost>0?1.85f:1);
             if(g.delay>0)return;
             Contact target=null;
@@ -125,12 +145,13 @@ namespace Relay
             if(target==null)return;
             var delta=target.pos-ports[i];
             g.aim=delta.normalized;
-            Shot?.Invoke(ports[i]+Vector3.up*1.35f,target.pos+Vector3.up*.45f,g.type);
+            g.recoil=1;
+            if(g.type!=1)Shot?.Invoke(ports[i]+Vector3.up*1.35f,target.pos+Vector3.up*.45f,g.type);
             float power=1+.64f*(g.tier-1);
             if(g.type==1)
             {
-                foreach(var e in units)if((target.pos-e.pos).sqrMagnitude<5)
-                {e.slow=1.65f;e.hp-=15*power;e.flash=.1f;}
+                var start=ports[i]+Vector3.up*1.7f;
+                shells.Add(new Shell{start=start,position=start,target=target,power=power,duration=.24f+.05f*delta.magnitude});
                 g.delay=1.12f;
             }
             else
@@ -138,6 +159,22 @@ namespace Relay
                 target.hp-=(g.type==2?86:9)*(target.slow>0?1.35f:1)*power;
                 target.flash=.08f;
                 g.delay=g.type==2?1.52f:.19f;
+            }
+        }
+        void AdvanceShells(float dt)
+        {
+            for(int i=shells.Count-1;i>=0;i--)
+            {
+                var shell=shells[i];
+                shell.age+=dt;
+                float t=Mathf.Min(1,shell.age/shell.duration);
+                var center=shell.target.pos;
+                shell.position=Vector3.Lerp(shell.start,center,t)+Vector3.up*(18*shell.duration*shell.duration*t*(1-t));
+                if(t<1)continue;
+                foreach(var e in units)
+                    if((center-e.pos).sqrMagnitude<5){e.slow=1.65f;e.hp-=15*shell.power;e.flash=.1f;}
+                Shot?.Invoke(center,center,1);
+                shells.RemoveAt(i);
             }
         }
         bool Move(Contact e,float dt)
@@ -150,7 +187,7 @@ namespace Relay
             for(int j=1;j<path.Length;j++)
             {
                 float len=Vector3.Distance(path[j-1],path[j]);
-                if(d<len){e.pos=Vector3.Lerp(path[j-1],path[j],d/len);return false;}
+                if(d<len){e.pos=Vector3.Lerp(path[j-1],path[j],d/len)+Vector3.Cross(Vector3.up,(path[j]-path[j-1]).normalized)*e.offset;return false;}
                 d-=len;
             }
             return true;
@@ -160,14 +197,15 @@ namespace Relay
             if(stage!=Stage.Running)return;
             blackout=Mathf.Max(0,blackout-dt);boost=Mathf.Max(0,boost-dt);
             if(left>0&&(timer-=dt)<=0)Spawn();
+            AdvanceShells(dt);
             for(int i=0;i<guns.Length;i++)Fire(i,dt);
             for(int i=units.Count-1;i>=0;i--)
             {
                 var e=units[i];
                 if(e.hp<=0)
                 {
-                    credits+=e.kind==3?35:4;kills++;
-                    energy=Mathf.Min(100,energy+3);
+                    credits+=e.kind==3?35:e.kind==1?(e.offset==0?2:1):4;kills++;
+                    energy=Mathf.Min(100,energy+(e.kind==1?1:3));
                     Burst?.Invoke(e.pos,false);
                 }
                 else if(Move(e,dt))
@@ -182,6 +220,8 @@ namespace Relay
             if(left==0&&units.Count==0)
             {
                 stage=wave==Waves?Stage.Won:Stage.Ready;
+                shells.Clear();
+                foreach(var g in guns)if(g!=null)g.recoil=0;
                 credits+=42;boost=blackout=0;
             }
         }

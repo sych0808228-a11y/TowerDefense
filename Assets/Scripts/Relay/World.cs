@@ -48,12 +48,16 @@ namespace Relay
         {
             var mesh=new Mesh();
             var vertices=new Vector3[path.Length*2];
+            var uv=new Vector2[vertices.Length];
+            float length=0;
             var indices=new int[(path.Length-1)*6];
             for(int j=0;j<path.Length;j++)
             {
                 var tangent=(path[Mathf.Min(j+1,path.Length-1)]-path[Mathf.Max(0,j-1)]).normalized;
                 var side=Vector3.Cross(Vector3.up,tangent)*width;
                 int v=j*2;
+                if(j>0)length+=Vector3.Distance(path[j],path[j-1]);
+                uv[v]=new Vector2(-1,length);uv[v+1]=new Vector2(1,length);
                 vertices[v]=path[j]+side+Vector3.up*height;
                 vertices[v+1]=path[j]-side+Vector3.up*height;
                 if(j==0)continue;
@@ -61,10 +65,11 @@ namespace Relay
                 indices[k]=v-2;indices[k+1]=v-1;indices[k+2]=v;
                 indices[k+3]=v;indices[k+4]=v-1;indices[k+5]=v+1;
             }
-            mesh.vertices=vertices;mesh.triangles=indices;mesh.RecalculateNormals();
+            mesh.vertices=vertices;mesh.uv=uv;mesh.triangles=indices;mesh.RecalculateNormals();
             var obj=Group(Vector3.zero).gameObject;
             obj.AddComponent<MeshFilter>().sharedMesh=mesh;
             obj.AddComponent<MeshRenderer>().sharedMaterial=Paint(color);
+            Paint(color).SetFloat("_Surface",3);
             meshes.Add(mesh);
         }
         readonly List<Mesh> meshes=new List<Mesh>();
@@ -76,50 +81,27 @@ namespace Relay
             bots.Clear();
             scene=new GameObject("Perimeter").transform;
             var rand=new System.Random(op.sector+45);
-            int[] rock={0x36464c,0x59483e,0x35485d};
+            int[] rock={0x866042,0x644539,0x566879};
             int baseColor=rock[op.sector];
             Part(Vector3.down*.4f,90,.7f,75,baseColor);
             Part(Vector3.zero,32,.035f,16,baseColor-0x050505);
             Paint(baseColor-0x050505).SetFloat("_Surface",1);
-            for(int i=-7;i<=7;i++)
-            {
-                foreach(int side in new[]{-1,1})
-                {
-                    var hub=new Vector3(i*2,0,side*(8.6f+rand.Next(3)*.25f));
-                    Part(hub,1.94f,1.25f,2.1f,Dark);
-                    Part(hub+Vector3.up*.68f,1.84f,.13f,2,Steel);
-                    Part(hub+Vector3.up*.8f,1.45f,.13f,1.45f,Dark,null,true);
-                    for(int j=0;j<6;j++)
-                    {
-                        var fan=Part(hub+Vector3.up*.89f,1.28f,.04f,.09f,Steel);
-                        fan.rotation=Quaternion.Euler(0,30*j,0);
-                    }
-                    Part(hub+Vector3.up*.94f,.4f,.12f,.4f,Alloy,null,true);
-                    for(int j=0;j<4;j++)Part(new Vector3(i*2,.4f,side*(9.9f+j*.45f)),2,.35f,.34f,j==1?0x97592f:Steel);
-                }
-                foreach(int side in new[]{-1,1})
-                {
-                    Part(new Vector3(i*2,.24f,7.45f*side),1.94f,.5f,.39f,Steel);
-                    Part(new Vector3(i*2,.51f,7.45f*side),.6f,.06f,.15f,i%3==0?Amber:Dark,null,false,true);
-                }
-            }
+            Surroundings(rand);
             for(int lane=0;lane<2;lane++)
             {
                 var path=op.roads[lane];
-                Road(path,.86f,.046f,0x101a22);
-                Road(path,.77f,.058f,0x778389);
-                Road(path,.71f,.069f,0x18242e);
-                float dist=0;
+                Road(path,1.04f,.046f,0x4c382a);
+                Road(path,.99f,.058f,0x98633e);
+                Road(path,.92f,.069f,op.sector==2?0xa9aea9:0xc29969);
                 for(int j=1;j<path.Length;j++)
                 {
-                    var a=path[j-1];var b=path[j];
-                    float len=(b-a).magnitude;
-                    for(;dist<len;dist+=1.35f)
+                    Vector3 side=Vector3.Cross(Vector3.up,(path[j]-path[j-1]).normalized);
+                    for(int k=-1;k<=1;k+=2)
                     {
-                        var p=Vector3.Lerp(a,b,dist/len)+Vector3.up*.09f;
-                        Beam(p,p+(b-a).normalized*.45f,.085f,.03f,0xaf8655,true);
+                        float r=.05f+.16f*(float)rand.NextDouble();
+                        var pebble=Hull(path[j]+side*k*(.94f+r*.22f),r*1.5f,r,r,0x795742);
+                        pebble.Rotate(0,rand.Next(180),0);
                     }
-                    dist-=len;
                 }
                 var gate=path[0];
                 Part(gate-Vector3.right*.45f,1.5f,3.8f,3,Dark);
@@ -148,7 +130,13 @@ namespace Relay
             for(int j=0;j<7;j++)
                 Part(core+Vector3.up*(.2f+j*.42f),j%2==0?2.9f:2.4f,.42f,j%2==0?2.9f:2.4f,j%2==0?Steel:Cyan,null,true,j%2==1);
             Part(core+Vector3.up*2.97f,2,.1f,2,Dark,null,true);
-            Part(core+Vector3.up*3.04f,1.25f,.1f,1.25f,Cyan,null,true,true);
+            for(int i=0;i<16;i++)
+            {
+                var blade=Part(core+Vector3.up*3.06f,1.95f,.055f,.054f,Steel);
+                blade.rotation=Quaternion.Euler(0,11.25f*i,0);
+            }
+            Part(core+Vector3.up*3.13f,.91f,.1f,.91f,Cyan,null,true,true);
+            Part(core+Vector3.up*3.19f,.65f,.1f,.65f,0xcfffff,null,true,true);
             for(int i=0;i<10;i++)
             {
                 var p=op.ports[i];
@@ -162,15 +150,14 @@ namespace Relay
                 }
                 heads[i]=null;
             }
-            op.Shot=(a,b,k)=>{Destroy(Beam(a,b,k==2?.115f:.055f,.065f,colors[k],true).gameObject,.105f);Tone(2);};
-            op.Burst=(p,hit)=>{
-                if(hit)Tone(3);
-                for(int j=0;j<7;j++)
-                {
-                    var a=p+Vector3.up*.45f;
-                    Destroy(Beam(a,a+Random.onUnitSphere*.85f,.075f,.075f,hit?Red:Amber,true).gameObject,.14f);
-                }
+            debris.Clear();
+            shells.Clear();
+            op.Shot=(a,b,k)=>{
+                if(k==1)Scatter(b,Cyan,16);
+                else Destroy(Beam(a,b,k==2?.048f:.023f,.025f,colors[k],true).gameObject,.065f);
+                Tone(2);
             };
+            op.Burst=(p,hit)=>{if(hit)Tone(3);Scatter(p,Amber,9);};
         }
         void Mount(int i)
         {
@@ -181,7 +168,7 @@ namespace Relay
             int c=colors[gun.type];
             Part(Vector3.up*.59f,1.37f,.59f,1.37f,Dark,t,true);
             for(int j=0;j<gun.tier;j++)Part(Vector3.up*(.43f+j*.15f),1.4f,.065f,1.4f,c,t,true,true);
-            Part(Vector3.up*1.1f,1.16f,.67f,1.26f,Alloy,t);
+            Hull(Vector3.up*1.1f,1.32f,.73f,1.38f,0x939789,t);
             Part(new Vector3(0,1.47f,-.27f),.68f,.12f,.56f,Dark,t);
             for(int j=-2;j<=2;j++)Part(new Vector3(j*.125f,1.54f,-.27f),.065f,.05f,.43f,Steel,t);
             Part(new Vector3(0,1.16f,-.65f),.74f,.11f,.07f,c,t,false,true);
@@ -192,9 +179,14 @@ namespace Relay
             }
             else for(int side=-1;side<=1;side+=2)
             {
-                Part(new Vector3(side*.46f,1.28f,0),.34f,.65f,1.4f,Steel,t);
-                Part(new Vector3(side*.26f,1.38f,.94f),.21f,.24f,gun.type==2?2.36f:1.55f,Dark,t);
-                Part(new Vector3(side*.26f,1.54f,.88f),.1f,.07f,gun.type==2?2.3f:1.2f,c,t,false,true);
+                Hull(new Vector3(side*.54f,1.24f,-.05f),.42f,.66f,1.48f,0x606d68,t);
+                Part(new Vector3(side*.55f,1.59f,-.14f),.2f,.04f,.46f,c,t,false,true);
+                Vector3 a=new Vector3(side*.26f,1.27f,.48f);
+                float length=gun.type==2?1.66f:1.04f;
+                Pipe(a,a+Vector3.forward*length,.17f,Alloy,t);
+                Pipe(a,a+Vector3.forward*.49f,.31f,Dark,t);
+                Pipe(a+Vector3.forward*(length-.24f),a+Vector3.forward*length,.235f,Dark,t);
+                for(int j=0;j<gun.tier;j++)Pipe(a+Vector3.forward*(.13f*j),a+Vector3.forward*(.13f*j+.06f),.33f,c,t);
             }
         }
         void Sync()
@@ -207,27 +199,21 @@ namespace Relay
                 {
                     bots[e]=t=Group(e.pos);
                     t.localScale=Vector3.one*(e.kind==3?1.62f:e.kind==1?.68f:e.kind==2?1.15f:.87f);
-                    Part(Vector3.up*.44f,.83f,.48f,1.26f,0xa6402b,t);
-                    for(int side=-1;side<=1;side+=2)
-                    {
-                        Part(new Vector3(side*.47f,.32f,0),.24f,.43f,1.35f,Dark,t);
-                        Part(new Vector3(side*.47f,.57f,0),.12f,.09f,.95f,Red,t,false,true);
-                    }
-                    Part(Vector3.up*.77f,.68f,.24f,.68f,e.kind>=2?Alloy:Dark,t,true);
-                    for(int side=-1;side<=1;side+=2)
-                    {
-                        for(int j=-3;j<=3;j++)Part(new Vector3(side*.48f,.56f,j*.19f),.25f,.07f,.065f,Steel,t);
-                        Part(new Vector3(side*.27f,.61f,.63f),.13f,.08f,.1f,Amber,t,false,true);
-                    }
-                    Part(new Vector3(0,.92f,0),.38f,.06f,.38f,Steel,t,true);
-                    if(e.kind>=2)Part(new Vector3(0,.88f,.58f),.18f,.18f,1.23f,Steel,t);
+                    Tank(t,e.kind);
+                    if(e.kind==1)t.localScale=Vector3.one*.36f;
                 }
                 Vector3 dir=e.pos-t.position;
                 if(dir.sqrMagnitude>.000001f)t.forward=dir;
                 t.position=e.pos;
-                t.GetChild(0).GetComponent<Renderer>().sharedMaterial=Paint(e.flash>0?0xffffff:e.slow>0?Cyan:0xac422a);
+                t.GetChild(0).GetComponent<Renderer>().sharedMaterial=Paint(e.flash>0?0xffffff:e.slow>0?Cyan:e.kind==3?0xaca288:e.kind==2?0x766c56:0x885742);
             }
-            for(int i=0;i<10;i++)if(heads[i])heads[i].forward=op.guns[i].aim;
+            for(int i=0;i<10;i++)if(heads[i])
+            {
+                var g=op.guns[i];
+                heads[i].forward=g.aim;
+                heads[i].position=op.ports[i]-g.aim*(.18f*g.recoil*g.recoil);
+            }
+            SyncShells();
         }
     }
 }

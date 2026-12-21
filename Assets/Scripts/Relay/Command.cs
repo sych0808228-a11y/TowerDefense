@@ -20,10 +20,11 @@ namespace Relay
             shader=Resources.Load<Shader>("Relay");
             cam=FindFirstObjectByType<Camera>();
             cam.orthographic=true;
-            cam.transform.rotation=Quaternion.Euler(53,0,0);
+            cam.transform.rotation=Quaternion.Euler(49,-7,0);
             cam.transform.position=-cam.transform.forward*40;
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.backgroundColor=C(Dark);
+            cam.gameObject.AddComponent<Optics>().source=this;
             Open();
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-relayTest")>=0)StartCoroutine(CheckPlayer());
         }
@@ -42,11 +43,20 @@ namespace Relay
         void Update()
         {
             cam.orthographicSize=Mathf.Max(9.9f,16.3f/cam.aspect);
-            if(menu||paused||!op.Active)return;
+            if(menu)
+            {
+                cam.orthographicSize=Mathf.Max(6,10/cam.aspect);
+                cam.transform.rotation=Quaternion.Euler(32,-37+3*Mathf.Sin(Time.unscaledTime*.16f),0);
+                cam.transform.position=new Vector3(8,0,0)-cam.transform.forward*40;
+                return;
+            }
+            cam.transform.rotation=Quaternion.Euler(49,-7,0);
+            cam.transform.position=-cam.transform.forward*40;
+            if(paused||!op.Active)return;
             clock+=Mathf.Min(.1f,Time.unscaledDeltaTime)*rate;
             while(clock>=1f/60)
             {
-                op.Tick(1f/60);clock-=1f/60;
+                StepDebris(1f/60);op.Tick(1f/60);clock-=1f/60;
             }
             Sync();
             if(op.stage==Stage.Won)
@@ -77,7 +87,7 @@ namespace Relay
             var v=cam.WorldToScreenPoint(p);
             return new Vector2((v.x-Screen.width*.5f)/scale+800,(Screen.height*.5f-v.y)/scale+450);
         }
-        void Dim()=>Panel(new Rect(-3000,-3000,7600,6900),0x07121b,.76f);
+        void Dim()=>Panel(new Rect(-3000,-3000,7600,6900),0x07121b,menu?.49f:.76f);
         void OnGUI()
         {
             if(Screen.height<1||Screen.width<1)return;
@@ -139,7 +149,8 @@ namespace Relay
         {
             foreach(var e in op.units)
             {
-                var p=Project(e.pos+Vector3.up*(e.kind==3?1.95f:1.26f));
+                if(e.hp>=e.max&&e.kind!=3)continue;
+                var p=Project(e.pos+Vector3.up*(e.kind==3?1.95f:e.kind==1?.68f:1.26f));
                 float w=e.kind==3?78:39;
                 Panel(new Rect(p.x-w/2,p.y,w,6),Dark);
                 Panel(new Rect(p.x-w/2,p.y,w*e.hp/e.max,5),e.slow>0?Cyan:Red);
@@ -162,7 +173,7 @@ namespace Relay
                 if(op.guns[i]==null)
                 {
                     Panel(new Rect(p.x-17,p.y-17,34,34),selected==i?Cyan:Dark);
-                    Label(new Rect(p.x-17,p.y-18,34,34),"+",26,selected==i?Dark:Cyan);
+                    Label(new Rect(p.x-17,p.y-18,34,34),"+",21,selected==i?Dark:Cyan);
                 }
                 if(GUI.Button(rect,GUIContent.none,GUIStyle.none))selected=selected==i?-1:i;
             }
@@ -172,7 +183,7 @@ namespace Relay
             Label(new Rect(397,12,183,61),"ВОЛНА   "+op.wave+"/8",21);
             string forecast=op.wave<2?(op.Lane(op.wave+1,0)==0?"СЕВЕР":"ЮГ"):"ОБА ВХОДА";
             bool ready=op.stage==Stage.Ready;
-            Label(new Rect(581,12,490,61),ready?$"{forecast}   /   {op.Count} целей"+((op.wave+1)%4==0?"   •   БОСС":""):$"Осталось   {op.left+op.units.Count}    /    Уничтожено   {op.kills}",20);
+            Label(new Rect(581,12,490,61),ready?$"{forecast}   /   {Operation.Vehicles(op.wave+1,op.Count)} целей"+((op.wave+1)%4==0?"   •   БОСС":""):$"Осталось   {Operation.Vehicles(op.wave,op.left)+op.units.Count}    /    Уничтожено   {op.kills}",20);
             if(Button(new Rect(1077,15,267,55),ready?"ПУСК   [ПРОБЕЛ]":"ИДЁТ АТАКА",true,ready))op.Launch();
             if(Button(new Rect(1358,15,80,55),"×"+rate))rate=3-rate;
             if(Button(new Rect(1450,15,129,55),"Пауза"))paused=true;
@@ -228,9 +239,18 @@ namespace Relay
             Begin(0);
             op.Build(8,2);Mount(8);op.Build(0,0);Mount(0);
             op.Launch();
-            for(int i=0;i<300;i++)op.Tick(1f/60);
+            for(int i=0;i<370;i++){op.Tick(1f/60);StepDebris(1f/60);}
             Sync();yield return frame;
             Capture("battle");
+            cam.GetComponent<Optics>().enabled=false;
+            yield return frame;
+            Capture("raw");
+            cam.GetComponent<Optics>().enabled=true;
+            Begin(0);
+            op.Build(0,0);Mount(0);op.Build(6,1);Mount(6);
+            op.wave=3;op.Launch();
+            for(int i=0;i<675;i++){op.Tick(1f/60);StepDebris(1f/60);}
+            Sync();yield return frame;Capture("assault");
             Application.Quit();
         }
         void Capture(string name)
