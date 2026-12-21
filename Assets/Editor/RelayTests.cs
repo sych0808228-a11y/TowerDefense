@@ -31,6 +31,24 @@ public static class RelayTests
         fire.Mark(lead);lead.distance=100;
         fire.Tick(1f/60);
         Check(fire.Priority==null&&fire.integrity==11,"Clear escaped mark");
+        for(int id=0;id<4;id++)
+        {
+            var bossTest=new Operation(0,-1,null,id){wave=4,stage=Stage.Running};
+            var boss=new Contact{kind=3,max=100,hp=30,pos=bossTest.ports[0]};
+            bossTest.units.Add(boss);
+            bossTest.Build(0,0);
+            bossTest.Tick(1f/60);
+            Check(id switch{0=>boss.hp>21,1=>bossTest.units.Count==3,2=>bossTest.guns[0].jam>0,
+                _=>boss.enraged&&bossTest.units.Count==3},"Boss "+id);
+        }
+        var shielded=new Operation(0){shield=1,stage=Stage.Running};
+        shielded.units.Add(new Contact{kind=3,hp=1,max=1,distance=100});
+        shielded.Tick(1f/60);
+        Check(shielded.shield==0&&shielded.integrity==12,"Shield");
+        var reward=new Front();
+        reward.Award(new Operation(0,0){stage=Stage.Won,bossKills=1,kills=110});
+        reward.Award(new Operation(0,0){stage=Stage.Won,integrity=1});
+        Check(reward.stars[0]==3&&reward.medals==15,"Best stars and badges");
         var save=new Operation(1,3,new Front()){wave=3};
         save.Build(4,0);save.Offer();
         var loaded=Operation.Restore(save.SaveReady());
@@ -38,7 +56,7 @@ public static class RelayTests
         Check(loaded.options[1]==save.options[1]&&loaded.Pick(1)&&!loaded.Pick(1),"Single choice");
         for(int map=0;map<6;map++)
         {
-            var field=new Operation(map%3,-1,null,map);
+            var field=new Operation(map%3,-1,null,map){seed=map};
             for(int i=0;i<10;i++)
             {
                 foreach(var path in field.roads)foreach(var p in path)
@@ -65,7 +83,7 @@ public static class RelayTests
         int lost=0;
         for(int m=0;m<Front.Count;m++)
         {
-            var sim=new Operation(m/7,m,new Front());
+            var sim=new Operation(m/7,m,new Front()){seed=m};
             for(int i=0;i<10;i++)
             {
                 foreach(var path in sim.roads)foreach(var p in path)

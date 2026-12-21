@@ -75,7 +75,7 @@ namespace Relay
         readonly List<Mesh> meshes=new List<Mesh>();
         void Terrain()
         {
-            Shader.SetGlobalFloat("_RelayNight",op.mission>=0&&op.Rule==2?1:0);
+            Shader.SetGlobalFloat("_RelayNight",op.map==3||op.Rule==2?1:0);
             if(scene)Destroy(scene.gameObject);
             foreach(var mesh in meshes)Destroy(mesh);
             meshes.Clear();
@@ -83,18 +83,18 @@ namespace Relay
             scene=new GameObject("Perimeter").transform;
             var rand=new System.Random(op.sector+45);
             int[] rock={0x866042,0x644539,0x566879};
-            int baseColor=rock[op.sector];
+            int baseColor=op.map>=0?Floors[op.map]:rock[op.sector];
             Part(Vector3.down*.4f,90,.7f,75,baseColor);
-            Part(Vector3.zero,32,.035f,16,baseColor-0x050505);
+            Part(Vector3.zero,op.map>=0?70:32,.035f,op.map>=0?50:16,baseColor-0x050505);
             Paint(baseColor-0x050505).SetFloat("_Surface",1);
             Surroundings(rand);
-            InitWeather();Landmark();
+            InitWeather();District();
             for(int lane=0;lane<2;lane++)
             {
                 var path=op.roads[lane];
                 Road(path,1.04f,.046f,0x4c382a);
                 Road(path,.99f,.058f,0x98633e);
-                Road(path,.92f,.069f,op.sector==2?0xa9aea9:0xc29969);
+                Road(path,.92f,.069f,op.map>=0?Asphalt[op.map]:op.sector==2?0xa9aea9:0xc29969);
                 for(int j=1;j<path.Length;j++)
                 {
                     Vector3 side=Vector3.Cross(Vector3.up,(path[j]-path[j-1]).normalized);
@@ -155,13 +155,15 @@ namespace Relay
             debris.Clear();
             shells.Clear();
             op.Shot=(a,b,k)=>{
+                Flash(a,k==4?2.3f:1.28f);
+                if(k==4||k==1)Impact(b);
                 if(k==4)Scatter(b,Amber,18);
                 else if(k==3)PuffAt(b,Vector3.up*1.6f,1.3f,.54f,0xff6515);
                 else if(k==1)Scatter(b,Cyan,16);
                 else Destroy(Beam(a,b,k==2?.048f:.023f,.025f,colors[k],true).gameObject,.065f);
                 if(!host.Muted)effects.PlayOneShot(cannon,.37f);
             };
-            op.Burst=(p,hit)=>{if(hit)Tone(3);Scatter(p,Amber,9);Detonate(p,hit);};
+            op.Burst=(p,hit)=>{Impact(p);if(hit)Tone(3);Scatter(p,Amber,9);Detonate(p,hit);};
         }
         void Mount(int i)
         {
@@ -184,7 +186,44 @@ namespace Relay
                     Part(new Vector3(sign*.76f,1.53f,-.5f+.55f*(j-1)),.24f,.08f,.24f,c,t,true,true);
                 }
             }
-            if(gun.type==7)
+            if(gun.spec!=0)
+            {
+                if(gun.spec==1)
+                {
+                    for(int j=-1;j<=1;j+=2)
+                    {
+                        var v=new Vector3(j*.87f,1.5f,-.5f);
+                        Pipe(v,v+Vector3.forward*.78f,.48f,Steel,t);
+                        Pipe(v,v-Vector3.forward*.08f,.36f,c,t);
+                    }
+                }
+                else
+                {
+                    Hull(new Vector3(0,1.84f,-.45f),1.35f,.34f,.45f,Dark,t);
+                    Part(new Vector3(0,1.9f,-.22f),1.12f,.09f,.07f,Cyan,t,false,true);
+                }
+            }
+            if(gun.type==0&&gun.spec>0)
+            {
+                var origin=Vector3.up*1.35f+Vector3.forward*.4f;
+                Pipe(origin,origin+Vector3.forward*.44f,.83f,Steel,t);
+                if(gun.spec==1)
+                {
+                    for(int j=0;j<6;j++)
+                    {
+                        var p=origin+Quaternion.AngleAxis(j*60,Vector3.forward)*Vector3.up*.27f;
+                        Pipe(p,p+Vector3.forward*1.47f,.15f,Alloy,t);
+                    }
+                    Pipe(origin+Vector3.forward*1.13f,origin+Vector3.forward*1.28f,.8f,Dark,t);
+                }
+                else
+                {
+                    Pipe(origin,origin+Vector3.forward*2.15f,.34f,Alloy,t);
+                    Hull(origin+Vector3.forward*2,.53f,.52f,.61f,Dark,t);
+                    Part(origin+Vector3.forward*2.32f,.33f,.21f,.04f,Amber,t,false,true);
+                }
+            }
+            else if(gun.type==7)
             {
                 Part(Vector3.up*1.62f,.34f,.13f,1.16f,c,t,false,true);
                 Part(Vector3.up*1.62f,1.16f,.13f,.34f,c,t,false,true);
@@ -231,6 +270,13 @@ namespace Relay
                 var wreck=pair.Value;
                 if(pair.Key.hp<=0&&!pair.Key.airborne)
                 {
+                    for(int j=0;j<2&&wreck.childCount>1;j++)
+                    {
+                        var chunk=wreck.GetChild(wreck.childCount-1);
+                        chunk.SetParent(scene,true);
+                        debris.Add(new Fragment{body=chunk,velocity=new Vector3(Random.Range(-3f,3f),4,Random.Range(-2f,2f)),remaining=1.5f});
+                    }
+                    PuffAt(wreck.position+Vector3.up*.6f,Vector3.up*1.2f,1.45f,2,0x35312d);
                     wreck.localScale*=.77f;
                     wreck.Rotate(0,22,12);
                     wreck.position-=Vector3.up*.19f;
@@ -259,6 +305,22 @@ namespace Relay
                         }
                     }
                     else Tank(t,e.kind);
+                    if(e.kind==3)
+                    {
+                        int id=op.BossType;
+                        if(id==1)for(int j=-1;j<=1;j+=2)
+                        {
+                            Hull(new Vector3(j*.74f,1.11f,0),.61f,.48f,1.77f,Steel,t);
+                            for(int k=-1;k<=1;k++)Part(new Vector3(j*.74f,1.38f,k*.47f),.39f,.08f,.38f,Cyan,t,true,true);
+                        }
+                        if(id==2)
+                        {
+                            Pipe(Vector3.up,Vector3.up*1.8f,.14f,Alloy,t);
+                            for(int j=0;j<3;j++)Part(Vector3.up*(1.34f+j*.19f),1-j*.2f,.07f,1-j*.2f,0xd78aff,t,true,true);
+                        }
+                        if(id==3)for(int j=-1;j<=1;j+=2)
+                            Pipe(new Vector3(j*.49f,1.21f,-.4f),new Vector3(j*.49f,1.21f,1.86f),.29f,Red,t);
+                    }
                     if(e.medic)
                     {
                         Part(Vector3.up*1.14f,.22f,.13f,.87f,Cyan,t,false,true);

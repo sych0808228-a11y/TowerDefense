@@ -13,6 +13,7 @@ CGPROGRAM
 float4 _Color;
 float _Glow,_Surface;
 float _RelayNight;
+float4 _BattleLights[5];
 struct v2f {float4 pos:SV_POSITION; float3 n:TEXCOORD0; float3 world:TEXCOORD1; float2 uv:TEXCOORD3; SHADOW_COORDS(2)};
 v2f vert(appdata_base v) {
  v2f o; o.pos=UnityObjectToClipPos(v.vertex);
@@ -87,6 +88,11 @@ fixed4 frag(v2f i):SV_Target {
    float light=exp(-dot(lamp,lamp)*.46)+exp(-dot(core,core)*.089);
    rgb*=float3(.36,.52,.78)+light*.52+beam*.67;
    rgb+=float3(.09,.15,.19)*beam;
+ }
+ [unroll] for(int k=0;k<5;k++){
+   float4 flash=_BattleLights[k];
+   float2 delta=p-flash.xy;
+   rgb+=float3(.72,.37,.09)*flash.w*saturate(1-dot(delta,delta)/max(.01,flash.z*flash.z));
  }
  rgb=lerp(rgb,_Color.rgb,_Glow);
  float2 uv=i.pos.xy/_ScreenParams.xy-.5;

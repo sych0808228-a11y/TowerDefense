@@ -55,7 +55,7 @@ namespace Relay
             }
             var clip=AudioClip.Create("Perimeter",data.Length,1,22050,false);clip.SetData(data,0);return clip;
         }
-        void OnDisable(){if(radio)radio.Stop();if(effects)effects.Stop();if(soundtrack)soundtrack.Stop();}
+        void OnDisable(){if(radio)radio.Stop();if(effects)effects.Stop();if(soundtrack)soundtrack.Stop();if(drums)drums.Stop();}
         void PuffAt(Vector3 p,Vector3 velocity,float radius,float life,int color)
         {
             if(clouds.Count<520)clouds.Add(new Puff{pos=p,velocity=velocity,radius=radius,life=life,color=color});
@@ -83,27 +83,33 @@ namespace Relay
             if(!soundtrack.isPlaying)soundtrack.Play();
             soundtrack.mute=host.Muted;
             soundtrack.volume=musicLevel*(paused?.24f:op.stage==Stage.Running?1:.54f);
-            soundtrack.pitch=Mathf.MoveTowards(soundtrack.pitch,op.stage==Stage.Running&&op.wave%4==0?1.18f:1,dt*.22f);
+            soundtrack.pitch=Mathf.MoveTowards(soundtrack.pitch,op.stage==Stage.Running&&op.Boss(op.wave)?1.18f:1,dt*.22f);
+            if(!drums.isPlaying)drums.Play();
+            drums.mute=host.Muted;
+            drums.pitch=soundtrack.pitch;
+            float intensity=paused||menu||op.stage!=Stage.Running?0:op.Boss(op.wave)?1:Mathf.Min(.85f,.22f+op.units.Count*.08f);
+            drums.volume=Mathf.MoveTowards(drums.volume,musicLevel*intensity,dt*.35f);
             if(!effects.isPlaying)effects.Play();
             effects.mute=host.Muted;
             effects.volume=paused?0:menu?.11f:Mathf.Min(.49f,.12f+op.units.Count*.032f);
             if(paused)return;
+            DistrictTick(dt);
             shake=Mathf.MoveTowards(shake,0,dt*.57f);
             if(!reduceMotion&&shake>0)cam.transform.position+=Random.insideUnitSphere*shake;
             foreach(var rotor in rotors)rotor.Rotate(0,dt*62,0);
             airTime-=dt;
             if(airTime<=0)
             {
-                airTime=.065f;
+                airTime=.065f;ClimatePuffs();
                 foreach(var e in op.units)
                 {
                     if(e.hp<e.max*.45f)PuffAt(e.pos+Vector3.up*1.1f,new Vector3(.35f,1.65f,.2f),.88f,1.2f,0x352e2c);
                     if(!e.airborne&&op.blackout<=0&&op.sector==0)PuffAt(e.pos,new Vector3(-.25f,.42f,0),.55f,.52f,0xb39373);
                 }
-                if(op.sector==1)
+                if(op.map==2||op.map<0&&op.sector==1)
                     foreach(int side in new[]{-1,1})
                         PuffAt(new Vector3(side*9,2,side*6.6f),new Vector3(.54f,1.12f,0),1.9f,2.4f,0x544e49);
-                if(op.sector==2)
+                if(op.map==1||op.map<0&&op.sector==2)
                     for(int i=0;i<9;i++)PuffAt(new Vector3(Random.Range(-18f,18f),Random.Range(2f,7f),Random.Range(-11f,11f)),new Vector3(1.7f,-2.1f,-.5f),.092f,2.1f,0xe3fbff);
             }
             corners.Clear();tones.Clear();coords.Clear();tris.Clear();
@@ -115,6 +121,7 @@ namespace Relay
                 float t=puff.age/puff.life;
                 float size=puff.radius*(.32f+t);
                 Vector3 x=cam.transform.right*size,y=cam.transform.up*size;
+                if(puff.velocity.y< -10)y=y*5+x;
                 int v=corners.Count;
                 corners.Add(puff.pos-x-y);corners.Add(puff.pos+x-y);corners.Add(puff.pos+x+y);corners.Add(puff.pos-x+y);
                 coords.Add(Vector2.zero);coords.Add(Vector2.right);coords.Add(Vector2.one);coords.Add(Vector2.up);

@@ -105,6 +105,7 @@ namespace Relay
             QualitySettings.shadows=ShadowQuality.All;
             QualitySettings.shadowDistance=80;
             QualitySettings.antiAliasing=4;
+            if(op.map>=0&&op.map!=1)return;
             int[] rock={0x635948,0x714734,0x768895};
             float R()=>(float)rng.NextDouble();
             for(int k=0;k<8;k++)

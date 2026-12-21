@@ -30,20 +30,22 @@ namespace Relay
             LoadSettings();
             cam.GetComponent<Optics>().enabled=PlayerPrefs.GetInt("RelayFX",1)==1;
             Open();
-            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-relayTest")>=0)StartCoroutine(CheckPlayer());
+            testing=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-relayTest")>=0;
+            if(testing)StartCoroutine(CheckPlayer());
         }
         public void Open()
         {
             enabled=true;classic.enabled=false;
             Begin(0);menu=true;
         }
-        void Begin(int sector,int id=-1)
+        void Begin(int sector,int id=-1,int map=-1,Operation restored=null)
         {
             announced=0;radio.Stop();
             patrol=platform=null;ClosePanel();
             selected=sale=-1;rate=1;paused=menu=false;clock=0;
             page=0;earned=false;zoom=1;focus=Vector3.zero;
-            op=new Operation(sector,id,id<0?null:front);
+            stats=false;arrival=0;shownWave=-1;
+            op=restored??new Operation(sector,id,id<0?null:front,map);
             Terrain();
         }
         void OnApplicationFocus(bool focus){if(!focus&&enabled&&!menu&&op.Active)paused=true;}
@@ -62,12 +64,34 @@ namespace Relay
             cam.transform.position+=focus;
             Weather(Mathf.Min(.05f,Time.unscaledDeltaTime)*rate);
             if(paused||!op.Active)return;
+            if(arrival>0)
+            {
+                arrival=Mathf.Max(0,arrival-Time.unscaledDeltaTime);
+                var boss=op.units.Find(e=>e.kind==3);
+                if(boss!=null&&!reduceMotion)
+                {
+                    float blend=Mathf.Sin(Mathf.PI*arrival/1.6f)*.38f;
+                    cam.transform.position+=blend*(boss.pos-focus);
+                    cam.orthographicSize*=1-blend;
+                }
+                return;
+            }
+            var before=op.stage;
             clock+=Mathf.Min(.1f,Time.unscaledDeltaTime)*rate;
             while(clock>=1f/60)
             {
                 StepDebris(1f/60);op.Tick(1f/60);clock-=1f/60;
             }
             Sync();
+            if(op.stage==Stage.Running&&shownWave!=op.wave&&op.units.Exists(e=>e.kind==3))
+            {shownWave=op.wave;arrival=1.6f;}
+            if(testing)return;
+            if(before!=op.stage)
+            {
+                front.Award(op);front.Save();
+                if(op.Active){selected=sale=-1;SavePosition();}
+                else {PlayerPrefs.DeleteKey(SaveKey);PlayerPrefs.Save();}
+            }
             if(op.Endless&&op.wave-(op.stage==Stage.Ready?0:1)>front.records[op.sector])
             {
                 front.records[op.sector]=op.wave-(op.stage==Stage.Ready?0:1);front.record=Mathf.Max(front.record,front.records[op.sector]);front.Save();
@@ -77,7 +101,7 @@ namespace Relay
                 earned=front.Win(op.mission);
                 if(earned)front.Save();
             }
-            else if(op.stage==Stage.Won)
+            else if(op.stage==Stage.Won&&op.map<0)
             {
                 string key="RelayScore"+op.sector;
                 PlayerPrefs.SetInt(key,Mathf.Max(op.integrity,PlayerPrefs.GetInt(key)));
@@ -114,7 +138,7 @@ namespace Relay
             cursor=(Event.current.mousePosition-origin)/scale;
             GUI.matrix=Matrix4x4.TRS(origin,Quaternion.identity,Vector3.one*scale);
             var ev=Event.current;
-            if(!menu&&!paused&&ev.type==EventType.ScrollWheel)
+            if(!menu&&!paused&&op.Active&&arrival<=0&&op.options==null&&ev.type==EventType.ScrollWheel)
             {
                 float old=zoom;zoom=Mathf.Clamp(zoom-ev.delta.y*.08f,1,1.8f);
                 var pan=cam.transform.right*(cursor.x-800)+cam.transform.up*(450-cursor.y);
@@ -128,6 +152,7 @@ namespace Relay
             {
                 if(ev.keyCode==KeyCode.F11)Screen.fullScreen=!Screen.fullScreen;
                 if(menu&&ev.keyCode==KeyCode.Escape){ClosePanel();page=0;}
+                if(stats){if(ev.keyCode==KeyCode.Escape)stats=false;ev.Use();return;}
                 if(!menu&&op.Active)
                 {
                     if(ev.keyCode==KeyCode.Escape)
@@ -135,10 +160,14 @@ namespace Relay
                         if(paused)paused=false;else if(selected>=0)selected=-1;else paused=true;
                     }
                     else if(ev.keyCode==KeyCode.P)paused=!paused;
-                    else if(!paused)
+                    else if(!paused&&op.options!=null)
+                    {
+                        if(ev.keyCode>=KeyCode.Alpha1&&ev.keyCode<=KeyCode.Alpha3)Choose(ev.keyCode-KeyCode.Alpha1);
+                    }
+                    else if(!paused&&arrival<=0)
                     {
                         if(ev.keyCode>=KeyCode.Alpha1&&ev.keyCode<=KeyCode.Alpha3)Buy(ev.keyCode-KeyCode.Alpha1);
-                        if(ev.keyCode==KeyCode.Space)op.Launch();
+                        if(ev.keyCode==KeyCode.Space)LaunchWave();
                         if(ev.keyCode==KeyCode.Home){zoom=1;focus=Vector3.zero;}
                         if(ev.keyCode==KeyCode.F)rate=3-rate;
                         if(ev.keyCode==KeyCode.Q)op.Power(true);
@@ -148,8 +177,19 @@ namespace Relay
                 }
                 ev.Use();
             }
-            if(menu){if(hangar||options)ShowPanel();else if(page>0)Strategy();else Menu();return;}
+            if(menu){if(hangar||options)ShowPanel();else if(page>=4)Desk();else if(page>0)Strategy();else Menu();return;}
+            if(stats){Scores();return;}
             if(paused||!op.Active){Report();return;}
+            if(op.options!=null){Draft();return;}
+            if(arrival>0)
+            {
+                Panel(new Rect(0,0,1600,98),Dark);
+                Panel(new Rect(0,790,1600,110),Dark);
+                Label(new Rect(0,10,1600,78),"ТРЕВОГА    /    "+Operation.BossNames[op.BossType].ToUpper(),34,Amber);
+                Label(new Rect(0,790,1600,106),Operation.Tactics[op.BossType],23);
+                if(Event.current.type==EventType.MouseDown){arrival=0;Event.current.Use();}
+                return;
+            }
             Hud();
         }
         void Menu()
@@ -166,7 +206,10 @@ namespace Relay
             if(Button(new Rect(857,170,338,72),"КАМПАНИЯ   /   "+front.cleared+" из 21",true)){page=1;return;}
             if(Button(new Rect(1210,170,280,72),"Исследования")){page=2;return;}
             if(Button(new Rect(857,253,633,56),"Вооружение и выживание")){page=3;return;}
-            Label(new Rect(108,335,1400,66),"Защити реактор. Два маршрута снабжения, восемь волн. Тяжёлые машины идут на 4-й и 8-й.",24,0xdbe6e8,true);
+            if(Button(new Rect(108,342,440,59),"Новые карты    /    06")){page=4;return;}
+            if(Button(new Rect(568,342,449,59),"Справочник и достижения")){page=5;return;}
+            bool saved=PlayerPrefs.HasKey(SaveKey);
+            if(Button(new Rect(1037,342,453,59),saved?"Продолжить с начала волны":"Нет сохранённого боя",saved,saved)){Resume();return;}
             for(int i=0;i<3;i++)
             {
                 float x=108+i*469;
@@ -213,10 +256,12 @@ namespace Relay
                 Panel(new Rect(p.x-w/2,p.y,w,6),Dark);
                 Panel(new Rect(p.x-w/2,p.y,w*e.hp/e.max,5),e.slow>0?Cyan:Red);
             }
-            if(op.units.Exists(e=>e.enraged))
+            var leader=op.units.Find(e=>e.kind==3);
+            if(leader!=null)
             {
-                Panel(new Rect(591,93,418,38),Dark,.95f);
-                Label(new Rect(591,93,418,38),"ТАНК УСКОРИЛСЯ   /   +65%",18,Amber);
+                Panel(new Rect(555,89,490,49),Dark,.95f);
+                Label(new Rect(555,89,490,42),Operation.BossNames[op.BossType]+"    /    "+Mathf.CeilToInt(leader.hp)+" ОЗ"+(op.BossType==3?"    •    Фаза "+(leader.enraged?3:leader.hp>leader.max*2/3?1:2):""),20,Amber);
+                Panel(new Rect(555,132,490*leader.hp/leader.max,6),Red);
             }
             if(Event.current.type==EventType.MouseDown&&Event.current.button==1){if(selected<0)op.Mark(null);selected=sale=-1;Event.current.Use();}
             int hover=HoverGun();
@@ -236,6 +281,7 @@ namespace Relay
                         Panel(new Rect(v.x-2,v.y-2,4,4),Cyan,.85f);
                     }
                 }
+                if(op.guns[i]?.jam>0)Label(new Rect(p.x-55,p.y-22,110,44),"СБОЙ",20,Red);
                 if(op.guns[i]==null)
                 {
                     Panel(new Rect(p.x-17,p.y-17,34,34),selected==i?Cyan:Dark);
@@ -255,13 +301,13 @@ namespace Relay
             if(choosing)Wheel();
             else if(op.stage==Stage.Running)Targeting();
             Panel(new Rect(16,6,1568,73),0x091823,.93f);
-            Label(new Rect(24,12,212,61),$"РЕАКТОР   {op.integrity}/12",21,op.integrity<5?Red:Cyan);
+            Label(new Rect(24,12,212,61),$"РЕАКТОР   {op.integrity}/12"+(op.shield>0?" +"+op.shield:""),21,op.integrity<5?Red:Cyan);
             Label(new Rect(240,12,155,61),op.credits+" кр.",23,Amber);
             Label(new Rect(397,12,183,61),"ВОЛНА   "+op.wave+(op.Endless?"":"/"+op.Limit),21);
             string forecast=op.Endless&&op.wave>=2?op.Condition:op.wave<2?(op.Lane(op.wave+1,0)==0?"СЕВЕР":"ЮГ"):"ОБА ВХОДА";
             bool ready=op.stage==Stage.Ready;
             Label(new Rect(581,12,490,61),ready?$"{forecast}   /   {Operation.Vehicles(op.wave+1,op.Count)} целей"+(op.Boss(op.wave+1)?"   •   БОСС":""):$"Осталось   {Operation.Vehicles(op.wave,op.left)+op.units.Count}    /    Уничтожено   {op.kills}",20);
-            if(Button(new Rect(1077,15,267,55),ready?"ПУСК   [ПРОБЕЛ]":"ИДЁТ АТАКА",true,ready))op.Launch();
+            if(Button(new Rect(1077,15,267,55),ready?"ПУСК   [ПРОБЕЛ]":"ИДЁТ АТАКА",true,ready))LaunchWave();
             if(Button(new Rect(1358,15,80,55),"×"+rate))rate=3-rate;
             if(Button(new Rect(1450,15,129,55),"Пауза"))paused=true;
             Dock();
@@ -271,17 +317,19 @@ namespace Relay
             Dim();
             bool won=op.stage==Stage.Won;
             Label(new Rect(240,187,1120,120),paused?"ПАУЗА":won?"СЕКТОР УДЕРЖАН":"РЕАКТОР ПОТЕРЯН",57,paused||won?Cyan:Red);
-            Label(new Rect(315,320,970,60),$"{Titles[op.sector]}     /     ВОЛНА {op.wave}     /     УНИЧТОЖЕНО {op.kills}",24);
+            Label(new Rect(315,320,970,60),$"{Location}     /     ВОЛНА {op.wave}     /     УНИЧТОЖЕНО {op.kills}",24);
             bool campaign=op.mission>=0&&!op.Endless;
+            if(won)Label(new Rect(300,120,1000,64),$"ЗВЁЗДЫ    {op.Stars} / 3",28,Amber);
+            if(Button(new Rect(550,707,500,60),"Статистика башен")){stats=true;offsetRows=0;return;}
             if(earned)Label(new Rect(320,380,960,44),op.mission==20?"Сеть восстановлена. Конвой вернулся.  +1 очко исследований":"+1 очко исследований",19,Amber);
-            if(Button(new Rect(550,435,500,70),paused?"Продолжить":campaign&&won?"К карте кампании":won&&op.sector<2?"Следующий сектор":"Повторить",true))
+            if(Button(new Rect(550,435,500,70),paused?"Продолжить":campaign&&won?"К карте кампании":won&&op.map<0&&op.sector<2?"Следующий сектор":"Повторить",true))
             {
                 if(paused)paused=false;
                 else if(campaign&&won){mission=Mathf.Min(20,op.mission+1);Begin(op.sector);menu=true;page=1;}
-                else Begin(won&&op.sector<2?op.sector+1:op.sector,op.mission);
+                else Begin(won&&op.map<0&&op.sector<2?op.sector+1:op.sector,op.mission,op.map);
                 return;
             }
-            if(Button(new Rect(550,529,500,65),campaign&&!won?"К карте кампании":"В меню")){Begin(op.sector);menu=true;if(campaign&&!won)page=1;return;}
+            if(Button(new Rect(550,529,500,65),campaign&&!won?"К карте кампании":"В меню")){SavePosition();Begin(op.sector);menu=true;if(campaign&&!won)page=1;return;}
             if(Button(new Rect(550,619,500,65),host.Muted?"Включить звук":"Выключить звук"))host.ToggleAudio();
         }
         System.Collections.IEnumerator CheckPlayer()
@@ -308,7 +356,7 @@ namespace Relay
             op.wave=3;op.Launch();
             for(int i=0;i<675;i++){op.Tick(1f/60);StepDebris(1f/60);if(i%4==0)Weather(4f/60);}
             op.Mark(op.units.Find(e=>e.kind==3));
-            Sync();yield return frame;Capture("assault");
+            Sync();yield return frame;Capture("intro");arrival=0;shownWave=4;yield return frame;Capture("assault");
             for(int s=1;s<=2;s++)
             {
                 Begin(s);
@@ -323,6 +371,24 @@ namespace Relay
             op.wave=3;op.Launch();
             for(int j=0;j<390;j++){op.Tick(1f/60);StepDebris(1f/60);if(j%4==0)Weather(4f/60);}
             Sync();yield return frame;Capture("night");
+            page=4;menu=true;yield return frame;Capture("atlas");
+            for(int i=0;i<6;i++)
+            {
+                Begin(i%3,-1,i);op.credits=1500;
+                op.Build(0,0);op.Upgrade(0);op.Upgrade(0,1);Mount(0);
+                op.Build(4,0);op.Upgrade(4);op.Upgrade(4,2);Mount(4);
+                for(int j=0;j<5;j++)yield return frame;
+                Capture("zone"+i);
+            }
+            op.wave=3;op.Offer();yield return frame;Capture("cards");
+            var saved=op.SaveReady();
+            LoadPosition(Operation.Restore(saved));
+            if(op.options==null||op.guns[0]?.spec!=1||op.guns[4]?.spec!=2||op.map!=5)
+                throw new System.Exception("Player checkpoint mismatch");
+            Choose(0);LaunchWave();
+            for(int j=0;j<650;j++){op.Tick(1f/60);StepDebris(1f/60);if(j%12==0)Sync();}
+            paused=true;stats=true;yield return frame;Capture("report");
+            Debug.Log("PLAYER CHECKPOINT PASS");
             Application.Quit();
         }
         void Capture(string name)

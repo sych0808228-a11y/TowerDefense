@@ -30,7 +30,7 @@ namespace Relay
         }
         int model;
         Transform exhibit,patrol,platform;
-        AudioSource soundtrack;
+        AudioSource soundtrack,drums;
         float musicLevel;
         void LoadSettings()
         {
@@ -42,6 +42,7 @@ namespace Relay
             soundtrack=gameObject.AddComponent<AudioSource>();
             const int hz=22050;
             var samples=new float[hz*16];
+            var percussion=new float[samples.Length];
             int[] bass={55,55,41,49,55,65,41,49};
             for(int i=0;i<samples.Length;i++)
             {
@@ -50,10 +51,14 @@ namespace Relay
                 float drone=(Mathf.Sin(a)+.43f*Mathf.Sin(a*1.5f)+.29f*Mathf.Sin(a*3.01f))*Mathf.Sin(Mathf.PI*.5f*bar);
                 float kick=Mathf.Sin(418*beat+7*(1-Mathf.Exp(-35*beat)))*Mathf.Exp(-11*beat);
                 float pulse=Mathf.Sin(a*(1+(int)(bar*2))*4)*Mathf.Exp(-9*beat)*Mathf.Min(1,beat*80);
+                float step=t%.25f;
+                percussion[i]=.43f*kick+.14f*Mathf.Sin(5100*t+Mathf.Sin(t*907)*11)*Mathf.Exp(-38*step);
                 samples[i]=.22f*drone+.27f*kick+.09f*pulse;
             }
             var music=AudioClip.Create("Signal",samples.Length,1,hz,false);
             music.SetData(samples,0);
+            drums=gameObject.AddComponent<AudioSource>();drums.loop=true;drums.volume=0;
+            drums.clip=AudioClip.Create("Siege",percussion.Length,1,hz,false);drums.clip.SetData(percussion,0);
             soundtrack.clip=music;soundtrack.loop=true;soundtrack.volume=0;
         }
         void Showcase(int index)

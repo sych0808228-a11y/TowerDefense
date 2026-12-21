@@ -70,7 +70,7 @@ namespace Relay
             if(g==null)
             {
                 int type=HoverGun();
-                string title=op.Full&&selected>=0?"Лимит в шесть башен":selected<0?(op.Endless?"ВЫЖИВАНИЕ":op.mission>=0?Front.Names[op.mission]:Titles[op.sector])+"    /    "+(op.stage==Stage.Ready?"ПОДГОТОВКА":"ОБОРОНА"):
+                string title=op.Full&&selected>=0?"Лимит в шесть башен":selected<0?(op.Endless?"ВЫЖИВАНИЕ":op.mission>=0?Front.Names[op.mission]:Location)+"    /    "+(op.stage==Stage.Ready?"ПОДГОТОВКА":"ОБОРОНА"):
                     type<0?"УСТАНОВИТЬ ОРУДИЕ   [1–3]":Operation.Names[type]+"   /   "+Operation.Price[type]+" кр.";
                 string note=selected<0?Orders():type<0?"Наведи на орудие для просмотра радиуса. ПКМ отменяет выбор.":Role[type];
                 Label(new Rect(38,795,665,38),title,21,Cyan,true);
@@ -80,12 +80,12 @@ namespace Relay
             {
                 Label(new Rect(23,798,220,75),Operation.Names[g.type]+"   /   "+g.tier+"\nРадиус  "+g.Range.ToString("0.0"),18,Cyan);
                 int cost=g.tier*Operation.Price[g.type];
-                if(g.tier==2&&op.mission>=0)
+                if(g.tier==2)
                 {
-                    if(Button(new Rect(250,794,238,37),(g.type==7?"Поддержка +12%":"Темп +25%")+"   "+cost,true,op.credits>=cost,16)&&op.Upgrade(selected,1))Mount(selected);
-                    if(Button(new Rect(250,839,238,37),"Радиус +1,4   "+cost,false,op.credits>=cost,16)&&op.Upgrade(selected,2))Mount(selected);
+                    if(Button(new Rect(250,794,238,37),(g.type==0?"Миниган +25%":g.type==7?"Поддержка +12%":"Темп +25%")+"   "+cost,true,op.credits>=cost,16)&&op.Upgrade(selected,1))Mount(selected);
+                    if(Button(new Rect(250,839,238,37),(g.type==0?"Бронебойная   ":"Радиус +1,4   ")+cost,false,op.credits>=cost,16)&&op.Upgrade(selected,2))Mount(selected);
                 }
-                else if(Button(new Rect(250,803,238,64),g.tier==3?(g.spec==1?"Усиление":g.spec==2?"Дальность":"Максимум"):"Улучшить   "+cost,true,g.tier<3&&op.credits>=cost)&&op.Upgrade(selected))Mount(selected);
+                else if(Button(new Rect(250,803,238,64),g.tier==3?(g.type==0?(g.spec==1?"Миниган":"Бронебойная"):g.spec==1?"Усиление":g.spec==2?"Дальность":"Максимум"):"Улучшить   "+cost,true,g.tier<3&&op.credits>=cost)&&op.Upgrade(selected))Mount(selected);
                 bool asking=sale==selected&&Time.unscaledTime<saleUntil;
                 if(Button(new Rect(501,803,210,64),asking?"Подтвердить":"Продать   +"+g.spent*3/4))
                 {

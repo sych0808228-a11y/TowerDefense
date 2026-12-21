@@ -38,7 +38,7 @@ namespace Relay
                 int color=id==mission?Amber:id<=front.cleared?Cyan:Steel;
                 Round(p,40,color);Round(p,36,Dark);
                 Label(new Rect(p.x-40,p.y-40,80,80),(id+1).ToString("00"),25,color);
-                if(id<front.cleared)Label(new Rect(p.x-70,p.y+42,140,26),"ПРОЙДЕНО",14,Cyan);
+                if(id<front.cleared)Label(new Rect(p.x-70,p.y+42,140,26),front.stars[id]>0?"ЗВЁЗДЫ   "+front.stars[id]+"/3":"ПРОЙДЕНО",14,Cyan);
                 if(GUI.Button(new Rect(p.x-40,p.y-40,80,80),GUIContent.none,GUIStyle.none))mission=id;
             }
             Panel(new Rect(106,509,1382,293),0x142935);
