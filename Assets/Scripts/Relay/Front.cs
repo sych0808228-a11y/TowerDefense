@@ -6,7 +6,20 @@ namespace Relay
     public sealed class Front
     {
         public const int Count=21;
-        public int cleared,tech,record;
+        public int cleared,tech,record,medals;
+        public int[] stars=new int[Count+9];
+        public int ScoreIndex(Operation o)=>o.mission>=0?o.mission:Count+(o.map<0?o.sector:3+o.map);
+        public void Award(Operation o)
+        {
+            if(o.bossKills>0)medals|=1;
+            if(o.kills>=100)medals|=2;
+            if(o.stage!=Stage.Won)return;
+            medals|=4;
+            if(o.Stars==3)medals|=8;
+            if(o.mission==20)medals|=16;
+            int index=ScoreIndex(o);
+            stars[index]=Mathf.Max(stars[index],o.Stars);
+        }
         public int[] records={0,0,0};
         public int[] kit={0,1,2};
         const string Key="RelayFront_v1";
@@ -59,6 +72,7 @@ namespace Relay
         public static Front Load()
         {
             var f=JsonUtility.FromJson<Front>(PlayerPrefs.GetString(Key,"{}"))??new Front();
+            if(f.stars==null||f.stars.Length!=Count+9)System.Array.Resize(ref f.stars,Count+9);
             if(f.records==null||f.records.Length!=3)f.records=new int[3];
             if(f.kit==null||f.kit.Length!=3)f.kit=new[]{0,1,2};
             return f;

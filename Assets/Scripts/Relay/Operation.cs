@@ -7,20 +7,25 @@ namespace Relay
     public sealed class Contact
     {
         public int lane, kind;
-        public float offset,burn;
+        public float offset,burn,track;
+        public int pulses;
+        public Battery source;
         public bool airborne,medic,enraged;
         public float healTimer;
         public float distance, hp, max, slow, flash;
         public Vector3 pos;
     }
+    [System.Serializable]
     public sealed class Battery
     {
+        public int shots,kills,site;
+        public float damage,jam;
         public int type, tier=1, spent,spec;
         public float delay,recoil;
         public Vector3 aim=Vector3.forward;
         public float Range=>Operation.Range(type,tier)+(spec==2?1.4f:0);
     }
-    public sealed class Operation
+    public sealed partial class Operation
     {
         public static readonly int[] Price={55,85,110,75,125,70,105,95};
         public static readonly string[] Names={"ВУЛКАН","ИМПУЛЬС","РЕЛЬС","ПЛАМЯ","РАКЕТА","ПВО","ЛАЗЕР","РЕМОНТ"};
@@ -32,6 +37,7 @@ namespace Relay
         public readonly List<Contact> units=new List<Contact>();
         public sealed class Shell
         {
+            public Battery owner;
             public Contact target;
             public Vector3 start,position;
             public float duration,age,power;
@@ -59,9 +65,9 @@ namespace Relay
         public int Count=>7+2*Mathf.Min(15,wave+1)+sector+(Rule==2?4:0);
         public bool Full=>Rule==3&&System.Array.FindAll(guns,g=>g!=null).Length>=6;
         public bool Active=>stage==Stage.Ready||stage==Stage.Running;
-        public Operation(int sector,int mission=-1,Front profile=null)
+        public Operation(int sector,int mission=-1,Front profile=null,int map=-1)
         {
-            this.sector=sector;
+            this.map=map;this.sector=sector;
             this.mission=mission;this.profile=profile;
             kit=profile==null?new[]{0,1,2}:(int[])profile.kit.Clone();
             if(profile!=null)
@@ -87,6 +93,15 @@ namespace Relay
                     a[4]=P(.6f,sector==0?5:2.2f);
                     a[5]=P(4.5f,sector==2?5:2.4f);
                     a[6]=P(7.5f,sector==1?4:1.75f);
+                }
+                if(map>=0)
+                {
+                    // Each pair describes the bends of one supply road in world units.
+                    float[][] bends={
+                        new float[]{2,2,5,5, 5,5,2,2},new float[]{5,2,5,2, 2,5,2,5},
+                        new float[]{5,5,2,2, 2,2,5,5},new float[]{2,5,5,2, 5,2,2,5},
+                        new float[]{5,2,2,5, 5,5,2,5},new float[]{2,5,2,5, 5,2,5,2}};
+                    for(int j=0;j<4;j++)a[j+2]=P(-6+j*3.35f+(lane==1?-.55f:0),bends[map][4*lane+j]);
                 }
                 if(mission>=0)
                 {
@@ -122,7 +137,7 @@ namespace Relay
         {
             if(!Active||i<0||i>=guns.Length||type<0||type>=Price.Length||System.Array.IndexOf(kit,type)<0||Full||guns[i]!=null||credits<Price[type])return false;
             credits-=Price[type];
-            guns[i]=new Battery{type=type,spent=Price[type]};
+            guns[i]=new Battery{site=i,type=type,spent=Price[type]};
             return true;
         }
         public bool Upgrade(int i,int spec=1)
@@ -131,17 +146,18 @@ namespace Relay
             var g=guns[i];
             int price=Price[g.type]*g.tier;
             if(spec<1||spec>2||g.tier>=3||credits<price)return false;
-            credits-=price;g.spent+=price;g.tier++;if(g.tier==3&&mission>=0)g.spec=spec;
+            credits-=price;g.spent+=price;g.tier++;if(g.tier==3)g.spec=spec;
             return true;
         }
         public void Sell(int i)
         {
             if(!Active||i<0||i>=guns.Length||guns[i]==null)return;
-            credits+=guns[i].spent*3/4;guns[i]=null;
+            retired.Add(guns[i]);credits+=guns[i].spent*3/4;guns[i]=null;
         }
         public void Launch()
         {
             if(stage!=Stage.Ready)return;
+            if(options!=null)Pick(0);
             if(Endless)
             {
                 if(modifier==3)energy=Mathf.Min(100,energy+20);
@@ -191,18 +207,20 @@ namespace Relay
         public bool CanAim(int site,Contact enemy)
         {
             var gun=guns[site];
-            return gun!=null&&gun.type!=7&&enemy.hp>0&&(gun.type!=3||!enemy.airborne)
+            return gun!=null&&gun.type!=7&&gun.jam<=0&&enemy.hp>0&&(gun.type!=3||!enemy.airborne)
                 &&(ports[site]-enemy.pos).sqrMagnitude<=gun.Range*gun.Range;
         }
         void Fire(int i,float dt)
         {
             var g=guns[i];
             if(g==null||g.type==7)return;
+            if(g.jam>0){g.jam-=dt;return;}
             float speed=grid==0||i>=8?1:(i/4+1==grid?1.55f:.6f);
             foreach(var support in guns)
                 if(support!=null&&support.type==7&&Vector3.Distance(ports[System.Array.IndexOf(guns,support)],ports[i])<=support.Range)
                 {speed*=1.16f+.08f*support.tier+(support.spec==1?.12f:0);break;}
             if(g.spec==1)speed*=1.25f;
+            if(HasCard(1))speed*=1.3f;
             g.recoil=Mathf.Max(0,g.recoil-dt*5);
             g.delay-=dt*speed*(boost>0?1.85f:1);
             if(g.delay>0)return;
@@ -221,6 +239,8 @@ namespace Relay
             g.recoil=1;
             if(g.type!=1&&g.type!=4)Shot?.Invoke(ports[i]+Vector3.up*1.35f,target.pos+Vector3.up*(target.airborne?1.38f:.45f),g.type);
             float power=1+.64f*(g.tier-1);
+            g.shots++;
+            if(HasCard(5)&&g.shots%4==0)power*=2;
             if(profile?.Has(1)==true)power*=1.08f;
             if(target.kind==3&&profile?.Has(4)==true)power*=1.1f;
             if(g.type==3)
@@ -229,24 +249,24 @@ namespace Relay
                 {
                     var v=e.pos-ports[i];
                     if(!e.airborne&&v.magnitude<=range&&Vector3.Dot(v.normalized,g.aim)>.77f)
-                    {e.burn=1.6f;e.hp-=11*power;e.flash=.07f;}
+                    {Hit(g,e,11*power);e.flash=.07f;}
                 }
                 g.delay=.32f;return;
             }
             if(g.type==5||g.type==6)
             {
-                target.hp-=power*(g.type==5?(target.airborne?42:7):7.5f)*(target.slow>0?1.35f:1);
+                Hit(g,target,power*(g.type==5?(target.airborne?42:7):7.5f)*(target.slow>0?1.35f:1));
                 g.delay=g.type==5?.23f:.115f;target.flash=.05f;return;
             }
             if(g.type==1||g.type==4)
             {
                 var start=ports[i]+Vector3.up*1.7f;
-                shells.Add(new Shell{missile=g.type==4,start=start,position=start,target=target,power=power,duration=.24f+.05f*delta.magnitude});
+                shells.Add(new Shell{owner=g,missile=g.type==4,start=start,position=start,target=target,power=power,duration=.24f+.05f*delta.magnitude});
                 g.delay=g.type==4?1.57f:1.12f;
             }
             else
             {
-                target.hp-=(g.type==2?86:9)*(target.slow>0?1.35f:1)*power;
+                Hit(g,target,(g.type==2?86:9)*(target.slow>0?1.35f:1)*power);
                 target.flash=.08f;
                 g.delay=g.type==2?1.52f:.19f;
             }
@@ -262,7 +282,7 @@ namespace Relay
                 shell.position=Vector3.Lerp(shell.start,center+Vector3.up*(shell.target.airborne?1.38f:0),t)+Vector3.up*(18*shell.duration*shell.duration*t*(1-t));
                 if(t<1)continue;
                 foreach(var e in units)
-                    if((center-e.pos).sqrMagnitude<5){if(!shell.missile)e.slow=1.65f;e.hp-=(shell.missile?55:15)*shell.power;e.flash=.1f;}
+                    if((center-e.pos).sqrMagnitude<5){if(!shell.missile)e.slow=1.65f;Hit(shell.owner,e,(shell.missile?55:15)*shell.power);e.flash=.1f;}
                 Shot?.Invoke(center,center,shell.missile?4:1);
                 shells.RemoveAt(i);
             }
@@ -279,7 +299,7 @@ namespace Relay
                     Shot?.Invoke(e.pos+Vector3.up,ally.pos+Vector3.up,7);
                 }
             }
-            if(e.kind==3&&mission>=7&&e.hp<e.max*.5f)e.enraged=true;
+            if(e.kind==3)BossStep(e,dt);
             e.distance+=dt*(e.enraged?1.65f:1)*(modifier==1?1.2f:1)*(e.kind==1?3.5f:e.kind==3?1.05f:e.kind==2?1.4f:2.05f)*
                 (blackout>0?0:e.slow>0?.48f:1);
             e.slow-=dt;e.flash-=dt;
@@ -303,16 +323,20 @@ namespace Relay
             for(int i=units.Count-1;i>=0;i--)
             {
                 var e=units[i];
-                if(e.burn>0){e.burn-=dt;e.hp-=dt*11;}
+                if(e.burn>0){e.burn-=dt;
+                    if(e.source!=null&&e.hp>0){e.source.damage+=Mathf.Min(e.hp,dt*11);if(e.hp<=dt*11)e.source.kills++;}
+                    e.hp-=dt*11;}
                 if(e.hp<=0)
                 {
+                    if(e.kind==3)bossKills++;
+                    if(HasCard(3))credits+=2;
                     credits+=e.kind==3?35:e.kind==1?(e.offset==0?2:1):4;kills++;
                     energy=Mathf.Min(100,energy+(e.kind==1?1:3));
                     Burst?.Invoke(e.pos,false);
                 }
                 else if(Move(e,dt))
                 {
-                    integrity=Mathf.Max(0,integrity-(e.kind==3?12:e.kind==2?2:1));
+                    if(shield>0)shield--;else integrity=Mathf.Max(0,integrity-(e.kind==3?12:e.kind==2?2:1));
                     Burst?.Invoke(e.pos,true);
                 }
                 else continue;
@@ -326,8 +350,9 @@ namespace Relay
                 stage=wave==Limit?Stage.Won:Stage.Ready;
                 if(Endless)modifier=weather.Next(4);
                 shells.Clear();
-                foreach(var g in guns)if(g!=null)g.recoil=0;
+                foreach(var g in guns)if(g!=null){g.recoil=0;g.jam=0;}
                 credits+=42;boost=blackout=0;
+                if(stage==Stage.Ready&&wave%3==0)Offer();
             }
         }
     }

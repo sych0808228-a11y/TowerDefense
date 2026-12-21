@@ -31,6 +31,35 @@ public static class RelayTests
         fire.Mark(lead);lead.distance=100;
         fire.Tick(1f/60);
         Check(fire.Priority==null&&fire.integrity==11,"Clear escaped mark");
+        var save=new Operation(1,3,new Front()){wave=3};
+        save.Build(4,0);save.Offer();
+        var loaded=Operation.Restore(save.SaveReady());
+        Check(loaded.wave==3&&loaded.guns[4].type==0&&loaded.guns[0]==null&&loaded.credits==save.credits,"Checkpoint");
+        Check(loaded.options[1]==save.options[1]&&loaded.Pick(1)&&!loaded.Pick(1),"Single choice");
+        for(int map=0;map<6;map++)
+        {
+            var field=new Operation(map%3,-1,null,map);
+            for(int i=0;i<10;i++)
+            {
+                foreach(var path in field.roads)foreach(var p in path)
+                    Check((p-field.ports[i]).magnitude>1.1f,$"New route {map} site {i}");
+                for(int j=0;j<i;j++)Check((field.ports[i]-field.ports[j]).magnitude>1.86f,$"New spacing {map} {i} {j}");
+            }
+            int[] sites={8,9,2,6,0,4,3,7,1,5};
+            for(int t=0;t<50000&&field.Active;t++)
+            {
+                if(field.stage==Stage.Ready)
+                {
+                    if(field.options!=null)field.Pick(0);
+                    foreach(int i in sites)field.Build(i,i==8?2:i==2||i==6?1:0);
+                    foreach(int i in sites)field.Upgrade(i);
+                    field.Launch();
+                }
+                field.Tick(1f/60);
+            }
+            Debug.Log($"OUTPOST {map} {field.stage} hp={field.integrity}");
+            Check(field.stage==Stage.Won&&field.bossKills==2,"Outpost "+map);
+        }
         var profile=new Front();
         Check(!profile.Learn(0)&&!profile.Win(1),"Locked");
         int lost=0;
