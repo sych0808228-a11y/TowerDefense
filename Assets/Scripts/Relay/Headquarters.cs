@@ -36,12 +36,25 @@ namespace Relay
             PlayerPrefs.SetInt("RealmMute",Muted?0:1);PlayerPrefs.Save();Tone(0);
         }
 
-        bool resetPrompt,shortcutHeld;
+        bool resetPrompt;
+        void PollProfileKeys()
+        {
+            if(!menu||options||hangar||resetPrompt)return;
+            bool chord=(Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl))
+                &&(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+            HandleProfileKeys(Input.GetKeyDown(KeyCode.F8),chord,Input.GetKeyDown(KeyCode.G),Input.GetKeyDown(KeyCode.R));
+        }
+        void HandleProfileKeys(bool f8,bool chord,bool g,bool r)
+        {
+            if(f8||chord&&g)ToggleGod();
+            else if(page==0&&chord&&r)resetPrompt=true;
+        }
         bool God=>front.sandbox;
         void ToggleGod()
         {
             front=God?Front.Load():front.UnlockedCopy();
-            mission=Mathf.Min(20,front.cleared);slot=0;
+            if(!front.CanPlay(mission))mission=Mathf.Min(20,front.cleared);
+            slot=0;
             Tone(0);
         }
         void ResetProgress()
@@ -53,7 +66,6 @@ namespace Relay
         }
         bool ProfileKeys(Event ev)
         {
-            if(ev.type==EventType.KeyUp&&(ev.keyCode==KeyCode.G||ev.keyCode==KeyCode.R))shortcutHeld=false;
             if(!menu||page!=0||options||hangar)return false;
             if(resetPrompt)
             {
@@ -72,13 +84,7 @@ namespace Relay
                 else if(Button(new Rect(812,515,340,65),"Удалить прогресс"))ResetProgress();
                 return true;
             }
-            if(ev.type!=EventType.KeyDown||!ev.control||!ev.shift||(ev.keyCode!=KeyCode.G&&ev.keyCode!=KeyCode.R))return false;
-            if(!shortcutHeld)
-            {
-                if(ev.keyCode==KeyCode.G)ToggleGod();else resetPrompt=true;
-                shortcutHeld=true;
-            }
-            ev.Use();return true;
+            return false;
         }
 
         // Only the interface is recoloured. World materials retain their own signal colours.
@@ -97,13 +103,13 @@ namespace Relay
         void Menu()
         {
             Dim();
-            Panel(new Rect(82,60,525,780),0x191b19,.96f);
-            Label(new Rect(130,100,430,36),"ТАКТИЧЕСКАЯ ОБОРОНА",16,Alloy,true);
-            Label(new Rect(123,128,460,113),"РУБЕЖ",82,0xffffff,true);
-            Panel(new Rect(130,249,429,2),Steel);
-            Label(new Rect(130,258,429,56),God?"РЕЖИМ БОГА    /    ВСЁ ОТКРЫТО":$"Пройдено    {front.cleared} из 21     •     Очки    {front.Points}",18,Amber,true);
+            Panel(new Rect(82,38,525,824),0x191b19,.96f);
+            Label(new Rect(130,63,430,36),"ТАКТИЧЕСКАЯ ОБОРОНА",16,Alloy,true);
+            Label(new Rect(123,90,460,113),"РУБЕЖ",82,0xffffff,true);
+            Panel(new Rect(130,210,429,2),Steel);
+            Label(new Rect(130,216,429,56),God?"РЕЖИМ БОГА    /    ВСЁ ОТКРЫТО":$"Пройдено    {front.cleared} из 21     •     Очки    {front.Points}",18,Amber,true);
             bool saved=!God&&PlayerPrefs.HasKey(SaveKey);
-            Rect Row(int row)=>new Rect(130,320+row*68,429,56);
+            Rect Row(int row)=>new Rect(130,280+row*64,429,52);
             int i=0;
             if(saved&&Button(Row(i++),"Продолжить бой",true)){Resume();return;}
             if(Button(Row(i++),"Кампания",!saved)){page=1;return;}
@@ -112,7 +118,8 @@ namespace Relay
             if(Button(Row(i++),"Досье")){page=5;return;}
             if(Button(Row(i++),"Настройки")){options=true;return;}
             if(Button(Row(i),"Выход"))Application.Quit();
-            Label(new Rect(130,785,429,34),"Ctrl+Shift+G   Режим бога      Ctrl+Shift+R   Сброс",15,Alloy,true);
+            if(Button(new Rect(130,743,429,52),God?"Режим бога     ВКЛ     [F8]":"Режим бога     ВЫКЛ     [F8]",God))ToggleGod();
+            Label(new Rect(130,802,429,34),"Ctrl+Shift+R    Сброс прогресса",15,Alloy,true);
         }
     }
 }

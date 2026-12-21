@@ -40,9 +40,10 @@ namespace Relay
             op=restored??new Operation(sector,id,id<0&&!God?null:front,map);
             Terrain();
         }
-        void OnApplicationFocus(bool focus){if(!focus)shortcutHeld=false;if(!focus&&enabled&&!menu&&op.Active)paused=true;}
+        void OnApplicationFocus(bool focus){if(!focus&&enabled&&!menu&&op.Active)paused=true;}
         void Update()
         {
+            PollProfileKeys();
             cam.orthographicSize=Mathf.Max(9.9f,16.3f/cam.aspect);
             if(menu)
             {
@@ -279,18 +280,17 @@ namespace Relay
             var frame=new WaitForEndOfFrame();
             for(int j=0;j<10;j++)yield return frame;
             Capture("menu");
-            void Shortcut(KeyCode key)
-            {
-                ProfileKeys(new Event{type=EventType.KeyDown,keyCode=key,control=true,shift=true});
-                ProfileKeys(new Event{type=EventType.KeyUp,keyCode=key});
-            }
             string original=JsonUtility.ToJson(front);
             string checkpoint=PlayerPrefs.GetString(SaveKey);
-            Shortcut(KeyCode.G);
+            HandleProfileKeys(true,false,false,false);
             if(!God||!front.CanPlay(20)||!front.Has(11))throw new System.Exception("God shortcut");
             page=2;yield return frame;Capture("god");
             page=1;mission=20;yield return frame;Capture("unlocked");
-            page=0;Shortcut(KeyCode.G);Shortcut(KeyCode.R);
+            Begin(2,20);
+            if(op.mission!=20||op.profile.tech!=4095)throw new System.Exception("Final mission unavailable");
+            Begin(0);menu=true;
+            HandleProfileKeys(false,true,true,false);
+            HandleProfileKeys(false,true,false,true);
             if(!resetPrompt||God)throw new System.Exception("Reset prompt");
             yield return frame;Capture("reset");
             ProfileKeys(new Event{type=EventType.KeyDown,keyCode=KeyCode.Escape});

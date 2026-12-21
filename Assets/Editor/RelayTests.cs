@@ -180,6 +180,18 @@ public static class RelayTests
             Check(b.stage==Stage.Won,"Sector "+s);
         }
     }
+    [MenuItem("Tower Defense/Apply Windows icon")]
+    public static void SetIcon()
+    {
+        var icon=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Rubezh.png");
+        Check(icon!=null,"Missing Windows icon");
+        var target=UnityEditor.Build.NamedBuildTarget.Standalone;
+        int[] sizes=PlayerSettings.GetIconSizes(target,IconKind.Application);
+        Check(sizes.Length>0,"Icon sizes");
+        PlayerSettings.SetIcons(target,System.Array.ConvertAll(sizes,_=>icon),IconKind.Application);
+        AssetDatabase.SaveAssets();
+        Debug.Log("WINDOWS ICON "+string.Join(",",sizes));
+    }
     public static void Batch()
     {
         try{Run();Debug.Log("RELAY PASS");EditorApplication.Exit(0);}
