@@ -8,6 +8,7 @@ namespace Relay
     {
         public int lane, kind;
         public float offset;
+        public bool airborne;
         public float distance, hp, max, slow, flash;
         public Vector3 pos;
     }
@@ -22,7 +23,8 @@ namespace Relay
     {
         public static readonly int[] Price={55,85,110};
         public static readonly string[] Names={"ВУЛКАН","ИМПУЛЬС","РЕЛЬС"};
-        public static float Range(int type,int tier)=>new[]{4.5f,4.1f,7.3f}[type]+.45f*(tier-1);
+        static readonly float[] ranges={4.5f,4.1f,7.3f};
+        public static float Range(int type,int tier)=>ranges[type]+.45f*(tier-1);
         public readonly Vector3[][] roads=new Vector3[2][];
         public readonly Vector3[] ports=new Vector3[10];
         public readonly Battery[] guns=new Battery[10];
@@ -53,6 +55,15 @@ namespace Relay
                 Vector3 P(float x,float z)=>new Vector3(x,0,z*side);
                 var a=new[]{P(-13,4),P(-9,4),P(-6,sector==1?2:5),P(-3,sector==2?5:2),
                     P(0,sector==1?2:4),P(4,sector==2?3:5),P(7,2),P(9,0),P(12,0)};
+                if(lane==1)
+                {
+                    a[1]=P(-10,sector==1?5:3);
+                    a[2]=P(-7,sector==2?2:4.7f);
+                    a[3]=P(-4,sector==1?4.8f:2.5f);
+                    a[4]=P(.6f,sector==0?5:2.2f);
+                    a[5]=P(4.5f,sector==2?5:2.4f);
+                    a[6]=P(7.5f,sector==1?4:1.75f);
+                }
                 var points=new List<Vector3>{a[0]};
                 for(int i=1;i<a.Length-1;i++)
                 {
@@ -124,7 +135,7 @@ namespace Relay
             int squad=kind==1?3:1;
             hp/=squad;
             for(int j=0;j<squad;j++)
-                units.Add(new Contact{lane=lane,kind=kind,pos=roads[lane][0],hp=hp,max=hp,
+                units.Add(new Contact{lane=lane,kind=kind,airborne=wave>=3&&kind==1,pos=roads[lane][0],hp=hp,max=hp,
                     offset=j==0?0:j==1?.46f:-.46f,distance=j==0?.62f:0});
             left--;
             timer+=wave<3?.88f:.64f;
@@ -146,7 +157,7 @@ namespace Relay
             var delta=target.pos-ports[i];
             g.aim=delta.normalized;
             g.recoil=1;
-            if(g.type!=1)Shot?.Invoke(ports[i]+Vector3.up*1.35f,target.pos+Vector3.up*.45f,g.type);
+            if(g.type!=1)Shot?.Invoke(ports[i]+Vector3.up*1.35f,target.pos+Vector3.up*(target.airborne?1.38f:.45f),g.type);
             float power=1+.64f*(g.tier-1);
             if(g.type==1)
             {
@@ -169,7 +180,7 @@ namespace Relay
                 shell.age+=dt;
                 float t=Mathf.Min(1,shell.age/shell.duration);
                 var center=shell.target.pos;
-                shell.position=Vector3.Lerp(shell.start,center,t)+Vector3.up*(18*shell.duration*shell.duration*t*(1-t));
+                shell.position=Vector3.Lerp(shell.start,center+Vector3.up*(shell.target.airborne?1.38f:0),t)+Vector3.up*(18*shell.duration*shell.duration*t*(1-t));
                 if(t<1)continue;
                 foreach(var e in units)
                     if((center-e.pos).sqrMagnitude<5){e.slow=1.65f;e.hp-=15*shell.power;e.flash=.1f;}

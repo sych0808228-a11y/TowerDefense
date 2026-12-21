@@ -11,6 +11,7 @@ namespace Relay
         float clock,scale;
         Vector2 cursor;
         GUIStyle font;
+        readonly Operation[] previews={new Operation(0),new Operation(1),new Operation(2)};
         static readonly string[] Titles={"КАРЬЕР","ЛИТЕЙНАЯ","ПОЛЯРНЫЙ УЗЕЛ"};
         void Tone(int i)=>host.Play(i);
         void Awake()
@@ -25,6 +26,8 @@ namespace Relay
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.backgroundColor=C(Dark);
             cam.gameObject.AddComponent<Optics>().source=this;
+            LoadSettings();
+            cam.GetComponent<Optics>().enabled=PlayerPrefs.GetInt("RelayFX",1)==1;
             Open();
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-relayTest")>=0)StartCoroutine(CheckPlayer());
         }
@@ -35,7 +38,9 @@ namespace Relay
         }
         void Begin(int sector)
         {
-            selected=-1;rate=1;paused=menu=false;clock=0;
+            announced=0;radio.Stop();
+            patrol=platform=null;ClosePanel();
+            selected=sale=-1;rate=1;paused=menu=false;clock=0;
             op=new Operation(sector);
             Terrain();
         }
@@ -45,13 +50,13 @@ namespace Relay
             cam.orthographicSize=Mathf.Max(9.9f,16.3f/cam.aspect);
             if(menu)
             {
-                cam.orthographicSize=Mathf.Max(6,10/cam.aspect);
-                cam.transform.rotation=Quaternion.Euler(32,-37+3*Mathf.Sin(Time.unscaledTime*.16f),0);
-                cam.transform.position=new Vector3(8,0,0)-cam.transform.forward*40;
+                MenuCamera();
+                Weather(Time.unscaledDeltaTime);
                 return;
             }
             cam.transform.rotation=Quaternion.Euler(49,-7,0);
             cam.transform.position=-cam.transform.forward*40;
+            Weather(Mathf.Min(.05f,Time.unscaledDeltaTime)*rate);
             if(paused||!op.Active)return;
             clock+=Mathf.Min(.1f,Time.unscaledDeltaTime)*rate;
             while(clock>=1f/60)
@@ -99,15 +104,17 @@ namespace Relay
             if(ev.type==EventType.KeyDown)
             {
                 if(ev.keyCode==KeyCode.F11)Screen.fullScreen=!Screen.fullScreen;
+                if(menu&&ev.keyCode==KeyCode.Escape)ClosePanel();
                 if(!menu&&op.Active)
                 {
                     if(ev.keyCode==KeyCode.Escape)
                     {
-                        if(selected>=0)selected=-1;else paused=!paused;
+                        if(paused)paused=false;else if(selected>=0)selected=-1;else paused=true;
                     }
                     else if(ev.keyCode==KeyCode.P)paused=!paused;
                     else if(!paused)
                     {
+                        if(ev.keyCode>=KeyCode.Alpha1&&ev.keyCode<=KeyCode.Alpha3)Buy(ev.keyCode-KeyCode.Alpha1);
                         if(ev.keyCode==KeyCode.Space)op.Launch();
                         if(ev.keyCode==KeyCode.F)rate=3-rate;
                         if(ev.keyCode==KeyCode.Q)op.Power(true);
@@ -117,7 +124,7 @@ namespace Relay
                 }
                 ev.Use();
             }
-            if(menu){Menu();return;}
+            if(menu){if(hangar||options)ShowPanel();else Menu();return;}
             if(paused||!op.Active){Report();return;}
             Hud();
         }
@@ -126,14 +133,35 @@ namespace Relay
             Dim();
             Panel(new Rect(104,120,7,179),Amber);
             Label(new Rect(141,109,900,50),"TOWER DEFENSE     /     ОПЕРАЦИЯ  01",22,Cyan,true);
+            for(int k=0;k<3;k++)
+            {
+                Panel(new Rect(658+k*25,197-k*17,17,75+k*17),k==2?Amber:Cyan);
+                Panel(new Rect(658+k*25,280,17,7),Alloy);
+            }
             Label(new Rect(132,145,1200,155),"РУБЕЖ",116,0xeaf0f3,true);
             Label(new Rect(108,335,1400,66),"Защити реактор. Два маршрута снабжения, восемь волн. Тяжёлые машины идут на 4-й и 8-й.",24,0xdbe6e8,true);
             for(int i=0;i<3;i++)
             {
                 float x=108+i*469;
                 Panel(new Rect(x,429,444,228),0x0f202c,.97f);
+                int tint=i==0?Amber:i==1?Red:Cyan;
+                Panel(new Rect(x,429,444,4),tint);
+                for(int lane=0;lane<2;lane++)
+                {
+                    var route=previews[i].roads[lane];
+                    for(int j=1;j<route.Length;j++)
+                    {
+                        var a=route[j-1];var b=route[j];
+                        int steps=1+(int)(Vector3.Distance(a,b)*4);
+                        for(int n=0;n<steps;n++)
+                        {
+                            var v=Vector3.Lerp(a,b,n/(float)steps);
+                            Round(new Vector2(x+354+v.x*4.5f,508-v.z*6),1.6f,tint);
+                        }
+                    }
+                }
                 Label(new Rect(x+24,445,395,36),$"СЕКТОР   0{i+1}     /     "+(i==0?"БАЗОВЫЙ":i==1?"СЛОЖНЫЙ":"ШТУРМ"),17,Amber,true);
-                Label(new Rect(x+23,479,395,64),Titles[i],32,0xffffff,true);
+                Label(new Rect(x+23,479,265,64),Titles[i],26,0xffffff,true);
                 int record=PlayerPrefs.GetInt("RelayScore"+i);
                 Label(new Rect(x+24,540,395,35),record>0?$"Лучший результат    {record}/12":"Первый контакт    "+(i==1?"ЮГ":"СЕВЕР"),18,0xb6cbd3,true);
                 if(Button(new Rect(x+23,586,398,51),"РАЗВЕРНУТЬ ОБОРОНУ",i==0)){Begin(i);return;}
@@ -143,6 +171,8 @@ namespace Relay
                 scene.gameObject.SetActive(false);enabled=false;classic.enabled=true;return;
             }
             if(Button(new Rect(496,741,225,58),host.Muted?"Звук выключен":"Звук включён"))host.ToggleAudio();
+            if(Button(new Rect(744,741,225,58),"Ангар"))Showcase(0);
+            if(Button(new Rect(992,741,251,58),"Настройки"))options=true;
             if(Button(new Rect(1267,741,222,58),"Выход"))Application.Quit();
         }
         void Hud()
@@ -150,19 +180,21 @@ namespace Relay
             foreach(var e in op.units)
             {
                 if(e.hp>=e.max&&e.kind!=3)continue;
-                var p=Project(e.pos+Vector3.up*(e.kind==3?1.95f:e.kind==1?.68f:1.26f));
+                var p=Project(e.pos+Vector3.up*(e.kind==3?1.95f:e.airborne?1.95f:e.kind==1?.68f:1.26f));
                 float w=e.kind==3?78:39;
                 Panel(new Rect(p.x-w/2,p.y,w,6),Dark);
                 Panel(new Rect(p.x-w/2,p.y,w*e.hp/e.max,5),e.slow>0?Cyan:Red);
             }
-            if(Event.current.type==EventType.MouseDown&&Event.current.button==1)selected=-1;
+            if(Event.current.type==EventType.MouseDown&&Event.current.button==1){selected=sale=-1;Event.current.Use();}
+            int hover=HoverGun();
+            bool choosing=selected>=0&&op.guns[selected]==null;
             for(int i=0;i<10;i++)
             {
                 Vector2 p=Project(op.ports[i]+Vector3.up*.35f);
                 var rect=new Rect(p.x-34,p.y-37,68,67);
-                if(selected==i||rect.Contains(cursor))
+                if(selected==i||!choosing&&rect.Contains(cursor))
                 {
-                    float reach=op.guns[i]?.Range??4.5f;
+                    float reach=op.guns[i]?.Range??(hover<0?4.5f:Operation.Range(hover,1));
                     for(int j=0;j<90;j++)
                     {
                         float a=j*Mathf.PI/45;
@@ -175,9 +207,19 @@ namespace Relay
                     Panel(new Rect(p.x-17,p.y-17,34,34),selected==i?Cyan:Dark);
                     Label(new Rect(p.x-17,p.y-18,34,34),"+",21,selected==i?Dark:Cyan);
                 }
-                if(GUI.Button(rect,GUIContent.none,GUIStyle.none))selected=selected==i?-1:i;
+                bool covered=false;
+                if(choosing)for(int j=0;j<3;j++)
+                {
+                    Vector2 d=cursor-Choice(j);
+                    if(Mathf.Abs(d.x)<52&&Mathf.Abs(d.y)<52)covered=true;
+                }
+                if(!covered&&GUI.Button(rect,GUIContent.none,GUIStyle.none))
+                {
+                    selected=selected==i?-1:i;sale=-1;return;
+                }
             }
-            Panel(new Rect(0,0,1600,88),0x091823,.98f);
+            if(choosing)Wheel();
+            Panel(new Rect(16,6,1568,73),0x091823,.93f);
             Label(new Rect(24,12,212,61),$"РЕАКТОР   {op.integrity}/12",21,op.integrity<5?Red:Cyan);
             Label(new Rect(240,12,155,61),op.credits+" кр.",23,Amber);
             Label(new Rect(397,12,183,61),"ВОЛНА   "+op.wave+"/8",21);
@@ -187,37 +229,7 @@ namespace Relay
             if(Button(new Rect(1077,15,267,55),ready?"ПУСК   [ПРОБЕЛ]":"ИДЁТ АТАКА",true,ready))op.Launch();
             if(Button(new Rect(1358,15,80,55),"×"+rate))rate=3-rate;
             if(Button(new Rect(1450,15,129,55),"Пауза"))paused=true;
-            Panel(new Rect(0,754,1600,146),0x091823,.98f);
-            var g=selected>=0?op.guns[selected]:null;
-            if(selected<0)
-            {
-                Label(new Rect(29,769,730,45),"Выбери площадку +  и установи орудие",23,Cyan,true);
-                Label(new Rect(29,817,733,60),"Север сверху, юг снизу. Усиление одного фланга ослабляет другой.\nИмпульс замедляет цели и усиливает попадания по ним на 35%.",17,0xb3cad5,true);
-            }
-            else if(g==null)
-            {
-                for(int i=0;i<3;i++)
-                {
-                    var r=new Rect(22+i*240,780,225,91);
-                    if(Button(r,Operation.Names[i]+"   "+Operation.Price[i]+" кр.\n"+(i==0?"Скорострельный":i==1?"Замедление":"Против брони"),false,op.credits>=Operation.Price[i],17)&&op.Build(selected,i))
-                    {Mount(selected);selected=-1;break;}
-                }
-            }
-            else
-            {
-                Label(new Rect(20,778,220,88),Operation.Names[g.type]+"   /   "+g.tier+"\nРадиус  "+g.Range.ToString("0.0"),19,Cyan);
-                int cost=g.tier*Operation.Price[g.type];
-                if(Button(new Rect(250,780,238,91),g.tier==3?"Максимум":"Улучшить   "+cost,true,g.tier<3&&op.credits>=cost)&&op.Upgrade(selected))Mount(selected);
-                if(Button(new Rect(506,780,209,91),"Продать   +"+g.spent*3/4)){op.Sell(selected);Mount(selected);selected=-1;}
-            }
-            Label(new Rect(765,766,300,42),"МОЩНОСТЬ    [TAB]",16,Alloy);
-            if(Button(new Rect(765,811,300,59),op.grid==0?"Баланс":op.grid==1?"Север   +55%":"Юг   +55%",op.grid!=0))op.grid=(op.grid+1)%3;
-            Label(new Rect(1085,765,480,42),$"ЭНЕРГИЯ   {(int)op.energy}/100     •     Расход   50",17,Cyan);
-            for(int i=0;i<2;i++)
-            {
-                float time=i==0?op.blackout:op.boost;
-                if(Button(new Rect(1087+248*i,811,232,59),time>0?$"{time:0.0} с":i==0?"Стоп   [Q]":"Разгон   [E]",false,!ready&&op.energy>=50&&time<=0))op.Power(i==0);
-            }
+            Dock();
         }
         void Report()
         {
@@ -227,7 +239,7 @@ namespace Relay
             Label(new Rect(315,320,970,60),$"{Titles[op.sector]}     /     ВОЛНА {op.wave}     /     УНИЧТОЖЕНО {op.kills}",24);
             if(Button(new Rect(550,435,500,70),paused?"Продолжить":won&&op.sector<2?"Следующий сектор":"Повторить",true))
             {if(paused)paused=false;else Begin(won&&op.sector<2?op.sector+1:op.sector);return;}
-            if(Button(new Rect(550,529,500,65),"К выбору сектора"))menu=true;
+            if(Button(new Rect(550,529,500,65),"К выбору сектора")){Begin(op.sector);menu=true;return;}
             if(Button(new Rect(550,619,500,65),host.Muted?"Включить звук":"Выключить звук"))host.ToggleAudio();
         }
         System.Collections.IEnumerator CheckPlayer()
@@ -236,6 +248,8 @@ namespace Relay
             var frame=new WaitForEndOfFrame();
             for(int j=0;j<10;j++)yield return frame;
             Capture("menu");
+            Showcase(2);yield return frame;yield return frame;Capture("hangar");ClosePanel();
+            options=true;yield return frame;Capture("options");ClosePanel();
             Begin(0);
             op.Build(8,2);Mount(8);op.Build(0,0);Mount(0);
             op.Launch();
@@ -249,8 +263,14 @@ namespace Relay
             Begin(0);
             op.Build(0,0);Mount(0);op.Build(6,1);Mount(6);
             op.wave=3;op.Launch();
-            for(int i=0;i<675;i++){op.Tick(1f/60);StepDebris(1f/60);}
+            for(int i=0;i<675;i++){op.Tick(1f/60);StepDebris(1f/60);if(i%4==0)Weather(4f/60);}
             Sync();yield return frame;Capture("assault");
+            for(int s=1;s<=2;s++)
+            {
+                Begin(s);selected=2;
+                for(int f=0;f<18;f++)yield return frame;
+                Capture(s==1?"forge":"snow");
+            }
             Application.Quit();
         }
         void Capture(string name)

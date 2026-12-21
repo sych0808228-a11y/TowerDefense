@@ -87,6 +87,7 @@ namespace Relay
             Part(Vector3.zero,32,.035f,16,baseColor-0x050505);
             Paint(baseColor-0x050505).SetFloat("_Surface",1);
             Surroundings(rand);
+            InitWeather();Landmark();
             for(int lane=0;lane<2;lane++)
             {
                 var path=op.roads[lane];
@@ -155,9 +156,9 @@ namespace Relay
             op.Shot=(a,b,k)=>{
                 if(k==1)Scatter(b,Cyan,16);
                 else Destroy(Beam(a,b,k==2?.048f:.023f,.025f,colors[k],true).gameObject,.065f);
-                Tone(2);
+                if(!host.Muted)effects.PlayOneShot(cannon,.37f);
             };
-            op.Burst=(p,hit)=>{if(hit)Tone(3);Scatter(p,Amber,9);};
+            op.Burst=(p,hit)=>{if(hit)Tone(3);Scatter(p,Amber,9);Detonate(p,hit);};
         }
         void Mount(int i)
         {
@@ -172,6 +173,14 @@ namespace Relay
             Part(new Vector3(0,1.47f,-.27f),.68f,.12f,.56f,Dark,t);
             for(int j=-2;j<=2;j++)Part(new Vector3(j*.125f,1.54f,-.27f),.065f,.05f,.43f,Steel,t);
             Part(new Vector3(0,1.16f,-.65f),.74f,.11f,.07f,c,t,false,true);
+            for(int j=1;j<gun.tier;j++)
+            {
+                for(int sign=-1;sign<=1;sign+=2)
+                {
+                    Hull(new Vector3(sign*.76f,1.1f,-.5f+.55f*(j-1)),.42f,.84f,.47f,Dark,t);
+                    Part(new Vector3(sign*.76f,1.53f,-.5f+.55f*(j-1)),.24f,.08f,.24f,c,t,true,true);
+                }
+            }
             if(gun.type==1)
             {
                 Part(Vector3.up*1.6f,.74f,.85f,.74f,Cyan,t,true,true);
@@ -191,7 +200,20 @@ namespace Relay
         }
         void Sync()
         {
-            foreach(var pair in bots)if(!op.units.Contains(pair.Key))Destroy(pair.Value.gameObject);
+            foreach(var pair in bots)
+            {
+                if(op.units.Contains(pair.Key))continue;
+                var wreck=pair.Value;
+                if(pair.Key.hp<=0&&!pair.Key.airborne)
+                {
+                    wreck.localScale*=.77f;
+                    wreck.Rotate(0,22,12);
+                    wreck.position-=Vector3.up*.19f;
+                    foreach(var part in wreck.GetComponentsInChildren<Renderer>())part.sharedMaterial=Paint(0x302a26);
+                    Destroy(wreck.gameObject,1.7f);
+                }
+                else Destroy(wreck.gameObject);
+            }
             foreach(var key in new List<Contact>(bots.Keys))if(!op.units.Contains(key))bots.Remove(key);
             foreach(var e in op.units)
             {
@@ -199,12 +221,36 @@ namespace Relay
                 {
                     bots[e]=t=Group(e.pos);
                     t.localScale=Vector3.one*(e.kind==3?1.62f:e.kind==1?.68f:e.kind==2?1.15f:.87f);
-                    Tank(t,e.kind);
+                    if(e.airborne)
+                    {
+                        Hull(Vector3.zero,1.3f,.6f,2.1f,0x842f22,t);
+                        Hull(Vector3.up*.29f,.95f,.48f,1.09f,Dark,t);
+                        for(int j=0;j<4;j++)
+                        {
+                            var v=new Vector3(j%2==0?1:-1,0,j<2?.83f:-.83f);
+                            Pipe(Vector3.zero,v,.24f,Steel,t);
+                            Part(v,1.05f,.24f,1.05f,Dark,t,true);
+                            Part(v+Vector3.up*.14f,.72f,.06f,.72f,Amber,t,true,true);
+                        }
+                    }
+                    else Tank(t,e.kind);
                     if(e.kind==1)t.localScale=Vector3.one*.36f;
                 }
-                Vector3 dir=e.pos-t.position;
+                if(e.kind==3)
+                {
+                    int plates=Mathf.Clamp(Mathf.CeilToInt(8*e.hp/e.max),1,8);
+                    for(int j=plates;j<8;j++)
+                    {
+                        var plate=t.GetChild(1+j*2);
+                        if(!plate.gameObject.activeSelf)continue;
+                        Scatter(plate.position,Amber,4);
+                        plate.gameObject.SetActive(false);
+                        t.GetChild(2+j*2).gameObject.SetActive(false);
+                    }
+                }
+                Vector3 dir=e.pos-t.position;dir.y=0;
                 if(dir.sqrMagnitude>.000001f)t.forward=dir;
-                t.position=e.pos;
+                t.position=e.pos+(e.airborne?Vector3.up*(1.38f+.1f*Mathf.Sin(6*Time.time+e.distance)):Vector3.zero);
                 t.GetChild(0).GetComponent<Renderer>().sharedMaterial=Paint(e.flash>0?0xffffff:e.slow>0?Cyan:e.kind==3?0xaca288:e.kind==2?0x766c56:0x885742);
             }
             for(int i=0;i<10;i++)if(heads[i])

@@ -98,7 +98,7 @@ namespace Relay
         {
             var sun=Group(Vector3.zero).gameObject.AddComponent<Light>();
             sun.type=LightType.Directional;
-            sun.transform.rotation=Quaternion.Euler(32,124,0);
+            sun.transform.rotation=Quaternion.Euler(op.sector==1?21:op.sector==2?43:32,op.sector==2?-115:124,0);
             sun.shadows=LightShadows.Soft;sun.shadowStrength=.91f;
             sun.shadowBias=.035f;sun.shadowNormalBias=.21f;
             sun.shadowCustomResolution=4096;
@@ -141,7 +141,7 @@ namespace Relay
             }
             foreach(int side in new[]{-1,1})
             {
-                for(int j=0;j<3;j++)
+                for(int j=0;j<(op.sector==2?0:3);j++)
                 {
                     Vector3 a=new Vector3(-15,.4f,side*(6.85f+j*.29f));
                     Pipe(a,a+Vector3.right*30,.24f,j==0?0x9a6340:Steel);
@@ -149,6 +149,7 @@ namespace Relay
                 }
                 for(int i=-2;i<=2;i++)
                 {
+                    if(op.sector==2&&i%2!=0)continue;
                     var p=new Vector3(i*6,0,side*7.2f);
                     Hull(p+Vector3.up*.37f,1.55f,.81f,1.32f,Steel);
                     Part(p+Vector3.up*.84f,.84f,.075f,.28f,Amber,null,false,true);
@@ -166,9 +167,26 @@ namespace Relay
         {
             int paint=kind==3?0xaca288:kind==2?0x766c56:0x885742;
             Hull(Vector3.up*.46f,.94f,.49f,1.62f,paint,t);
+            if(kind==3)
+            {
+                for(int side=-1;side<=1;side+=2)
+                for(int j=0;j<4;j++)
+                {
+                    var p=new Vector3(side*.66f,.66f,-.58f+.38f*j);
+                    Hull(p,.33f,.54f,.35f,0x514b44,t);
+                    Part(p+Vector3.up*.28f,.22f,.04f,.16f,Amber,t,false,true);
+                }
+            }
             foreach(int side in new[]{-1,1})
             {
                 Hull(new Vector3(side*.48f,.33f,0),.29f,.51f,1.59f,0x212324,t);
+                if(t==exhibit)
+                    for(int k=-3;k<=3;k++)
+                    {
+                        Vector3 axle=new Vector3(side*.61f,.28f,k*.195f);
+                        Pipe(axle,axle+Vector3.right*side*.043f,.18f,Steel,t);
+                        Pipe(axle,axle+Vector3.right*side*.054f,.09f,Dark,t);
+                    }
                 for(int j=-4;j<=4;j++)Part(new Vector3(side*.49f,.59f,j*.16f),.27f,.048f,.098f,Steel,t);
                 Hull(new Vector3(side*.39f,.66f,-.14f),.24f,.21f,1.11f,paint,t);
                 Part(new Vector3(side*.29f,.6f,.78f),.12f,.09f,.065f,0xffcb82,t,false,true);
