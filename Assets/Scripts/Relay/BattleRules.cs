@@ -36,6 +36,8 @@ namespace Relay
             options=null;
             return true;
         }
+        // Единая точка расчёта урона. Рикошет вызывает Hit с bounce=false,
+        // иначе две соседние цели могли бы бесконечно передавать выстрел друг другу.
         void Hit(Battery g,Contact e,float amount,bool bounce=true)
         {
             if(e.hp<=0)return;
@@ -43,16 +45,16 @@ namespace Relay
             {
                 if(BossType==0)amount*=1-.025f*Mathf.Ceil(8*e.hp/e.max);
                 if(BossType==3&&e.hp>e.max*2/3)amount*=.8f;
-                if(g.type==0&&g.spec==2)amount*=1.5f;
             }
-            if(e.kind==2&&g.type==0&&g.spec==2)amount*=1.5f;
+            var weapon=weapons[g.type];
+            amount*=weapon.ArmorMultiplier(g,e);
             g.damage+=Mathf.Min(amount,e.hp);
             e.hp-=amount;
             if(e.hp<=0)g.kills++;
-            if(HasCard(2)||g.type==3){e.burn=1.6f;e.source=g;}
+            if(HasCard(2)||weapon.Incendiary){e.burn=1.6f;e.source=g;}
             if(bounce&&HasCard(0))
                 foreach(var other in units)
-                    if(other!=e&&other.hp>0&&(g.type!=3||!other.airborne)&&(other.pos-e.pos).sqrMagnitude<5)
+                    if(other!=e&&other.hp>0&&weapon.Accepts(other)&&(other.pos-e.pos).sqrMagnitude<5)
                     {
                         Hit(g,other,amount*.5f,false);other.flash=.08f;
                         Shot?.Invoke(e.pos+Vector3.up*.6f,other.pos+Vector3.up*.6f,6);

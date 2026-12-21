@@ -3,7 +3,9 @@ using System.Collections.Generic;
 
 namespace Relay
 {
+    // Подготовка → бой → следующая подготовка, победа или поражение.
     public enum Stage { Ready, Running, Lost, Won }
+    // Один противник. distance хранит пройденный путь по дороге в мировых единицах.
     public sealed class Contact
     {
         public int lane, kind;
@@ -15,6 +17,7 @@ namespace Relay
         public float distance, hp, max, slow, flash;
         public Vector3 pos;
     }
+    // Данные башни для боя и JSON. Поведение оружия смотри в Weapons.cs.
     [System.Serializable]
     public sealed class Battery
     {
@@ -133,6 +136,7 @@ namespace Relay
             ports[8]=new Vector3(-3,0,0);
             ports[9]=new Vector3(6,0,0);
         }
+        // Проверяем все условия до списания денег. Даже повторный клик безопасен.
         public bool Build(int i,int type)
         {
             if(!Active||i<0||i>=guns.Length||type<0||type>=Price.Length||System.Array.IndexOf(kit,type)<0||Full||guns[i]!=null||credits<Price[type])return false;
@@ -180,6 +184,7 @@ namespace Relay
                 if(round<3||n%4!=0)total+=2;
             return total;
         }
+        // Одна группа волны может состоять из нескольких машин или дронов.
         void Spawn()
         {
             int lane=Lane(wave,left);
@@ -207,70 +212,31 @@ namespace Relay
         public bool CanAim(int site,Contact enemy)
         {
             var gun=guns[site];
-            return gun!=null&&gun.type!=7&&gun.jam<=0&&enemy.hp>0&&(gun.type!=3||!enemy.airborne)
+            return gun!=null&&gun.jam<=0&&enemy.hp>0&&weapons[gun.type]?.Accepts(enemy)==true
                 &&(ports[site]-enemy.pos).sqrMagnitude<=gun.Range*gun.Range;
         }
         void Fire(int i,float dt)
         {
             var g=guns[i];
-            if(g==null||g.type==7)return;
+            if(g==null)return;
+            var weapon=weapons[g.type];
+            if(weapon==null)return;
             if(g.jam>0){g.jam-=dt;return;}
             float speed=grid==0||i>=8?1:(i/4+1==grid?1.55f:.6f);
             foreach(var support in guns)
-                if(support!=null&&support.type==7&&Vector3.Distance(ports[System.Array.IndexOf(guns,support)],ports[i])<=support.Range)
+                if(support!=null&&support.type==7&&Vector3.Distance(ports[support.site],ports[i])<=support.Range)
                 {speed*=1.16f+.08f*support.tier+(support.spec==1?.12f:0);break;}
             if(g.spec==1)speed*=1.25f;
             if(HasCard(1))speed*=1.3f;
             g.recoil=Mathf.Max(0,g.recoil-dt*5);
             g.delay-=dt*speed*(boost>0?1.85f:1);
             if(g.delay>0)return;
-            Contact target=null;
-            float range=g.Range;
-            foreach(var e in units)
-            {
-                if(!CanAim(i,e))continue;
-                if(e==Priority){target=e;break;}
-                if(target==null||(g.type==5&&e.airborne!=target.airborne?e.airborne:
-                    g.type==2?e.hp>target.hp:e.distance>target.distance))target=e;
-            }
-            if(target==null)return;
-            var delta=target.pos-ports[i];
-            g.aim=delta.normalized;
-            g.recoil=1;
-            if(g.type!=1&&g.type!=4)Shot?.Invoke(ports[i]+Vector3.up*1.35f,target.pos+Vector3.up*(target.airborne?1.38f:.45f),g.type);
-            float power=1+.64f*(g.tier-1);
-            g.shots++;
-            if(HasCard(5)&&g.shots%4==0)power*=2;
-            if(profile?.Has(1)==true)power*=1.08f;
-            if(target.kind==3&&profile?.Has(4)==true)power*=1.1f;
-            if(g.type==3)
-            {
-                foreach(var e in units)
-                {
-                    var v=e.pos-ports[i];
-                    if(!e.airborne&&v.magnitude<=range&&Vector3.Dot(v.normalized,g.aim)>.77f)
-                    {Hit(g,e,11*power);e.flash=.07f;}
-                }
-                g.delay=.32f;return;
-            }
-            if(g.type==5||g.type==6)
-            {
-                Hit(g,target,power*(g.type==5?(target.airborne?42:7):7.5f)*(target.slow>0?1.35f:1));
-                g.delay=g.type==5?.23f:.115f;target.flash=.05f;return;
-            }
-            if(g.type==1||g.type==4)
-            {
-                var start=ports[i]+Vector3.up*1.7f;
-                shells.Add(new Shell{owner=g,missile=g.type==4,start=start,position=start,target=target,power=power,duration=.24f+.05f*delta.magnitude});
-                g.delay=g.type==4?1.57f:1.12f;
-            }
-            else
-            {
-                Hit(g,target,(g.type==2?86:9)*(target.slow>0?1.35f:1)*power);
-                target.flash=.08f;
-                g.delay=g.type==2?1.52f:.19f;
-            }
+            // Полиморфизм. Здесь одинаковый вызов для всех орудий.
+            var target=weapon.SelectTarget(this,i);
+            if(target!=null)weapon.Shoot(this,g,target);
         }
+
+        // t меняется от 0 до 1. Линейное движение и добавка по высоте дают дугу.
         void AdvanceShells(float dt)
         {
             for(int i=shells.Count-1;i>=0;i--)
@@ -287,6 +253,7 @@ namespace Relay
                 shells.RemoveAt(i);
             }
         }
+        // Возвращает true, когда машина уже прошла последний отрезок дороги.
         bool Move(Contact e,float dt)
         {
             if(e.medic&&(e.healTimer-=dt)<=0)
@@ -313,6 +280,7 @@ namespace Relay
             }
             return true;
         }
+        // Один шаг симуляции. Тот же метод вызывают игра и тесты без графики.
         public void Tick(float dt)
         {
             if(stage!=Stage.Running)return;
@@ -320,6 +288,7 @@ namespace Relay
             if(left>0&&(timer-=dt)<=0)Spawn();
             AdvanceShells(dt);
             for(int i=0;i<guns.Length;i++)Fire(i,dt);
+            // Идём с конца, чтобы удаление машины не сдвинуло ещё не обработанные элементы.
             for(int i=units.Count-1;i>=0;i--)
             {
                 var e=units[i];

@@ -12,6 +12,31 @@ public static class RelayTests
             var call=Resources.Load<AudioClip>("Radio/"+i);
             Check(call!=null&&call.length>1,"Radio "+i);
         }
+        // Одна и та же расстановка. Меняем только оружие и проверяем,
+        // кого оно выбрало и когда был нанесён урон.
+        for(int type=0;type<8;type++)
+        {
+            var profileForTest=new Front{kit=new[]{type,0,1}};
+            var battle=new Operation(0,0,profileForTest){stage=Stage.Running};
+            Check(battle.Build(4,type),"Build "+type);
+            var position=battle.ports[4]+Vector3.right;
+            var first=new Contact{hp=100,pos=position,distance=8};
+            var heavy=new Contact{hp=200,pos=position,distance=5};
+            var drone=new Contact{hp=50,pos=position,distance=1,airborne=true};
+            battle.units.AddRange(new[]{first,heavy,drone});
+            battle.Tick(1f/60);
+            Check(type switch {
+                0=>first.hp==91&&heavy.hp==200,
+                1 or 4=>battle.shells.Count==1&&battle.shells[0].missile==(type==4)
+                    &&battle.shells[0].target==first&&first.hp==100,
+                2=>heavy.hp==114&&first.hp==100,
+                3=>first.burn>0&&heavy.burn>0&&drone.hp==50,
+                5=>drone.hp==8&&first.hp==100,
+                6=>first.hp==92.5f,
+                _=>battle.guns[4].shots==0&&!battle.CanAim(4,drone)
+            },"Weapon behavior "+type);
+        }
+        Debug.Log("WEAPON TESTS PASS");
         var fire=new Operation(0){stage=Stage.Running};
         fire.Build(0,0);
         var lead=new Contact{hp=100,pos=fire.ports[0],distance=8};

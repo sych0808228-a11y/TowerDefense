@@ -30,6 +30,7 @@ namespace Relay
             testing=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-relayTest")>=0;
             if(testing)StartCoroutine(CheckPlayer());
         }
+        // Один бой = один объект Operation. При загрузке берём его из контрольной точки.
         void Begin(int sector,int id=-1,int map=-1,Operation restored=null)
         {
             announced=0;radio.Stop();
@@ -71,10 +72,13 @@ namespace Relay
             }
             var before=op.stage;
             clock+=Mathf.Min(.1f,Time.unscaledDeltaTime)*rate;
+            // Кадры могут занимать разное время. Копим прошедшие секунды и выдаём
+            // симуляции порции по 1/60 с. На скорости ×2 выполняется больше шагов.
             while(clock>=1f/60)
             {
                 StepDebris(1f/60);op.Tick(1f/60);clock-=1f/60;
             }
+            // Сначала считаем результат, затем передвигаем модели по новым координатам.
             Sync();
             if(op.stage==Stage.Running&&shownWave!=op.wave&&op.units.Exists(e=>e.kind==3))
             {shownWave=op.wave;arrival=1.6f;}
@@ -123,6 +127,7 @@ namespace Relay
             return new Vector2((v.x-Screen.width*.5f)/scale+800,(Screen.height*.5f-v.y)/scale+450);
         }
         void Dim()=>Panel(new Rect(-3000,-3000,7600,6900),0x07121b,menu?.49f:.76f);
+        // Unity вызывает OnGUI и для ввода, и для отрисовки. Время боя меняем только в Update.
         void OnGUI()
         {
             if(Screen.height<1||Screen.width<1)return;

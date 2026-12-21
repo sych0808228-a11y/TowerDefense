@@ -1,13 +1,15 @@
 using UnityEngine;
 namespace Relay
 {
-    // One point per first victory. Balance is derived so a replay cannot mint points.
+    // За первую победу даётся одно очко. Points вычитает стоимость изученных
+    // технологий из числа пройденных миссий, поэтому повторная победа не даёт очков.
     [System.Serializable]
     public sealed class Front
     {
         public const int Count=21;
         [System.NonSerialized] public bool sandbox;
         public bool CanPlay(int index)=>index>=0&&index<Count&&(sandbox||index<=cleared);
+        // Глубокая копия отделяет массивы комплекта и наград от обычного профиля.
         public Front UnlockedCopy()
         {
             var copy=JsonUtility.FromJson<Front>(JsonUtility.ToJson(this));

@@ -13,6 +13,8 @@ namespace Relay
             public Front loadout;
             public List<Battery> built=new(),sold;
         }
+        // Сохраняем между волнами. Список built содержит только занятые площадки.
+        // Индекс site нужен для возврата каждой башни на своё место.
         public string SaveReady()
         {
             if(stage!=Stage.Ready)return null;
@@ -22,6 +24,7 @@ namespace Relay
             foreach(var gun in guns)if(gun!=null)data.built.Add(gun);
             return JsonUtility.ToJson(data);
         }
+        // Дороги воспроизводятся по номеру миссии. Модели создаст Command.LoadPosition.
         public static Operation Restore(string json)
         {
             if(string.IsNullOrEmpty(json))return null;

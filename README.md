@@ -1,6 +1,10 @@
 # Tower Defense · Рубеж
 
-Один проект Unity 6000.6.9f1, одна сцена Main. Нажми Play в Unity или открой Builds/Rubezh/TowerDefense.exe после локальной сборки. Для Windows выбери File → Build Profiles → Windows → Build. В Git хранятся исходники, папка Build исключена.
+[Скачать игру для Windows x64](https://github.com/sych0808228-a11y/TowerDefense/releases/download/v1.0.0/Rubezh-Windows-x64.zip) · [Разбор кода и ООП](ИНСТРУКЦИЯ.md)
+
+Распакуй архив целиком и запусти TowerDefense.exe рядом с папкой TowerDefense_Data. Для запуска готовой игры Unity не нужна.
+
+Один проект Unity 6000.6.9f1, одна сцена Main. Нажми Play в Unity или открой Builds/Release-1.0.0/TowerDefense.exe после локальной сборки. Для Windows выбери File → Build Profiles → Windows → Build. В Git хранятся исходники, папка Build исключена.
 
 ![Главное меню](relay-menu.png)
 

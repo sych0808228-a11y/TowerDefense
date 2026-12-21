@@ -73,6 +73,8 @@ namespace Relay
             meshes.Add(mesh);
         }
         readonly List<Mesh> meshes=new List<Mesh>();
+        // В сцене нет заранее расставленных объектов. Обе дороги строятся по точкам
+        // из Operation.roads, по которым потом движется техника.
         void Terrain()
         {
             Shader.SetGlobalFloat("_RelayNight",op.map==3||op.Rule==2?1:0);
@@ -154,6 +156,8 @@ namespace Relay
             }
             debris.Clear();
             shells.Clear();
+            // Обратный вызов связывает логику с картинкой. При тестах без сцены
+            // Shot может быть пустым, и урон всё равно будет рассчитан.
             op.Shot=(a,b,k)=>{
                 Flash(a,k==4?2.3f:1.28f);
                 if(k==4||k==1)Impact(b);
@@ -165,6 +169,7 @@ namespace Relay
             };
             op.Burst=(p,hit)=>{Impact(p);if(hit)Tone(3);Scatter(p,Amber,9);Detonate(p,hit);};
         }
+        // При улучшении пересоздаём только модель. Статистика остаётся в Battery.
         void Mount(int i)
         {
             if(heads[i])Destroy(heads[i].gameObject);
